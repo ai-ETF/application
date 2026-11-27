@@ -14,38 +14,121 @@ import {
   removeWatchlist,
   clearWatchlist,
 } from '@/api/modules/watchlist';
-import { getEtfDetail, searchEtf as searchEtfApi } from '@/api/modules/market';
+import { getEtfDetail, getEtfKline, searchEtf as searchEtfApi } from '@/api/modules/market';
 import { getCurrentUserId } from '@/utils/auth';
-import { TRADEABLE_FUND_CODES } from '@/config/portfolio';
+import { capabilityFromSearchItem } from '@/types/tradeCapability';
+import { getCachedTradeCapability, seedTradeCapability } from '@/composables/useTradeCapability';
 
 // ==================== 适配层：后端字段 → 前端模型 ====================
 
 /**
- * 由基金代码推断市场标签
- * @description 5/6 开头为沪市，0/1 开头为深市
+ * 由基金代码推断所属市场
+ * @description
+ * 5/6 开头 = 沪市场内，15/16/18 开头 = 深市场内，0 开头 = 场外基金（无交易所）。
+ * 场外基金若也按「0 → 深市」处理，自选列表会给联接基金打上「深」标签，属于错误信息。
  */
 function deriveMarket(code: string): string {
   const c = code.trim();
   if (/^[56]/.test(c)) return '沪';
-  if (/^[01]/.test(c)) return '深';
+  if (/^0/.test(c)) return '场外';
+  if (/^1/.test(c)) return '深';
   return '';
 }
 
 /**
+ * 取一个有限的数字；null / undefined / '' / NaN 一律视为「没有值」。
+ * @description 注意不能用 `Number(v) || 0`：涨跌幅合法值为 0，且 0 与「缺失」语义完全不同。
+ */
+function finiteOrNull(value: unknown): number | null {
+  if (value === null || value === undefined || value === '') return null;
+  const n = typeof value === 'number' ? value : Number(value);
+  return Number.isFinite(n) ? n : null;
+}
+
+/** 取一个有限的正数；0 也视为「没有值」（价格不可能为 0）。 */
+function positiveOrNull(value: unknown): number | null {
+  const n = finiteOrNull(value);
+  return n != null && n > 0 ? n : null;
+}
+
+/** 行情补全缓存：避免 onShow 高频刷新时对同一代码反复打行情接口。 */
+const QUOTE_CACHE_TTL_MS = 60 * 1000;
+const quoteCache = new Map<string, { change: number | null; nav: number | null; at: number }>();
+
+function cachedQuote(code: string) {
+  const item = quoteCache.get(code);
+  if (item && Date.now() - item.at < QUOTE_CACHE_TTL_MS) return item;
+  return null;
+}
+
+/**
  * 后端自选项 → 前端展示模型
- * @description 后端自选列表不返回 YTD 与 market，需本地补齐
+ *
+ * 关键变更（2026-11 后端契约）：
+ *   自选接口只下发 `nav` / `nav_date`（最新净值），没有 price，也**没有涨跌幅**。
+ *   历史上这里读的是 `raw.price` / `raw.change_pct`，字段被后端改名后两者恒为
+ *   undefined，于是 `hasQuote` 永远是 false —— 页面就把「最新价」「涨跌幅」
+ *   全部渲染成 `--`。这就是自选列表空白的原因。
+ *
+ * 现在的取值优先级：后端新字段 → 旧字段（兼容旧后端）→ 行情补全缓存。
  */
 function toWatchlistItem(raw: WatchlistItemRaw): WatchlistItem {
+  const cached = cachedQuote(raw.fund_code);
+  const nav = positiveOrNull(raw.nav) ?? positiveOrNull(cached?.nav);
+  const price = positiveOrNull(raw.price) ?? nav;
+  const change =
+    finiteOrNull(raw.change_pct) ??
+    finiteOrNull(raw.daily_growth) ??
+    finiteOrNull(cached?.change);
+
   return {
     etfCode: raw.fund_code,
-    etfName: raw.fund_name,
+    etfName: raw.fund_name || raw.fund_code,
     market: deriveMarket(raw.fund_code),
-    latestPrice: raw.price ?? 0,
-    changePercent: raw.change_pct ?? 0,
-    hasQuote: raw.price != null || raw.change_pct != null,
+    latestPrice: price ?? 0,
+    changePercent: change ?? 0,
+    // hasQuote / hasChange 必须分开：有净值不等于有涨跌幅，混用会把缺失渲染成 +0.00%
+    hasQuote: price != null,
+    hasChange: change != null,
     // 后端自选列表不返回 YTD，置 0；页面改用 changePercent 展示涨跌幅
     ytdChange: 0,
+    navDate: raw.nav_date ?? null,
   };
+}
+
+/**
+ * 补一条基金的涨跌幅。
+ *
+ * 场外（0 开头）：走 `/market/detail` 的 nav_history.daily_growth（日增长率）。
+ * 场内（5/6/1 开头）：走 `/market/kline` 最近两根日线，取最后一条的 change_pct。
+ *   —— 不用 intraday，是因为它会把当天全部分时点（数百条）一起返回，
+ *      对「一屏十几条自选」来说体量太大；日线足够表达当日涨跌幅。
+ */
+async function fetchChange(code: string): Promise<{ change: number | null; nav: number | null }> {
+  const cached = cachedQuote(code);
+  if (cached) return { change: cached.change, nav: cached.nav };
+
+  let change: number | null = null;
+  let nav: number | null = null;
+
+  if (deriveMarket(code) === '场外') {
+    const detail = await getEtfDetail(code, 5);
+    const latest = [...(detail.nav_history || [])]
+      .reverse()
+      .find(item => finiteOrNull(item.nav) != null);
+    change = finiteOrNull(latest?.daily_growth);
+    nav = finiteOrNull(latest?.nav);
+  } else {
+    const kline = await getEtfKline(code, 'daily', 2);
+    // 后端不保证 items 排序，按日期取最后一条，避免拿到最早那根。
+    const sorted = [...(kline.items || [])].sort((a, b) => String(a.date).localeCompare(String(b.date)));
+    const last = sorted[sorted.length - 1];
+    change = finiteOrNull(last?.change_pct);
+    nav = finiteOrNull(last?.close);
+  }
+
+  quoteCache.set(code, { change, nav, at: Date.now() });
+  return { change, nav };
 }
 
 /**
@@ -128,6 +211,10 @@ export const useWatchlistStore = defineStore('watchlist', () => {
       if (getCurrentUserId() !== requestedUserId) return;
       followList.value = (res.items || []).map(toWatchlistItem);
       console.log('[WatchlistStore] 自选列表加载完成:', followList.value.length, '条');
+      // 列表先渲染；自选接口不含涨跌幅，缺失部分异步补全
+      if (followList.value.some(item => !item.hasQuote || !item.hasChange)) {
+        void enrichFollowQuotes();
+      }
     } catch (e) {
       if (getCurrentUserId() !== requestedUserId) return;
       console.error('[WatchlistStore] 加载自选列表失败:', e);
@@ -135,6 +222,51 @@ export const useWatchlistStore = defineStore('watchlist', () => {
     } finally {
       loading.value = false;
     }
+  }
+
+  /**
+   * 异步补全缺失的价格/涨跌幅。
+   *
+   * 为什么要补：`/api/watchlist/list` 只给最新净值，不给涨跌幅，
+   * 而页面有「涨跌幅」这一列。不补的话这一列永远是 `--`。
+   *
+   * 设计约束：
+   *   · 不阻塞渲染 —— 列表先显示净值，行情回来后再逐条回填；
+   *   · 限并发 3 —— 小程序 request 并发上限是 10，自选多时不能一次打满；
+   *   · 60s 缓存 —— onShow 每次刷新列表都会走到这里，不能重复打同一个代码；
+   *   · 单条失败静默 —— 一条行情挂了不能让整列变成错误态。
+   */
+  async function enrichFollowQuotes() {
+    const requestedUserId = getCurrentUserId();
+    const queue = followList.value.filter(item => !item.hasQuote || !item.hasChange);
+    if (!queue.length) return;
+
+    const CONCURRENCY = 3;
+    const worker = async () => {
+      while (queue.length) {
+        const item = queue.shift();
+        if (!item) break;
+        try {
+          const quote = await fetchChange(item.etfCode);
+          // 期间可能已经切换账号或列表被重置，回填前再确认一次归属
+          if (getCurrentUserId() !== requestedUserId) return;
+          const target = followList.value.find(row => row.etfCode === item.etfCode);
+          if (!target) continue;
+          if (!target.hasQuote && quote.nav != null) {
+            target.latestPrice = quote.nav;
+            target.hasQuote = true;
+          }
+          if (!target.hasChange && quote.change != null) {
+            target.changePercent = quote.change;
+            target.hasChange = true;
+          }
+        } catch (error) {
+          console.info('[WatchlistStore] 行情补全失败:', item.etfCode, (error as Error)?.message);
+        }
+      }
+    };
+
+    await Promise.all(Array.from({ length: Math.min(CONCURRENCY, queue.length) }, worker));
   }
 
   /**
@@ -155,11 +287,17 @@ export const useWatchlistStore = defineStore('watchlist', () => {
     try {
       const res = await searchEtfApi(kw, 15);
       if (requestId !== searchRequestId) return;
-      searchResults.value = (res.items || []).map(item => ({
-        ...item,
-        tradeable: TRADEABLE_FUND_CODES.has(item.code),
-        data_source: 'market_quote' as const,
-      }));
+      searchResults.value = (res.items || []).map(item => {
+        // 后端 /market/search 已下发准入字段时，能力可直接落地并写入缓存，
+        // 详情页与买入页就能零请求复用，不必再查一次基金名单。
+        const capability = capabilityFromSearchItem(item);
+        if (capability) seedTradeCapability(item.code, capability);
+        return {
+          ...item,
+          capability: capability ?? undefined,
+          data_source: 'market_quote' as const,
+        };
+      });
 
       // 行情搜索只覆盖场内 ETF。对六位代码再调用现有详情接口，
       // 让场外基金也能通过真实后端数据进入搜索结果；不生成虚构价格。
@@ -184,7 +322,8 @@ export const useWatchlistStore = defineStore('watchlist', () => {
               change: detail.realtime?.change,
               nav: latestNav?.nav ?? null,
               nav_date: latestNav?.date ?? null,
-              tradeable: TRADEABLE_FUND_CODES.has(code),
+              // 详情回退拿不到准入字段：有缓存就用缓存，没有就留给页面按需核实。
+              capability: getCachedTradeCapability(code) ?? undefined,
               data_source: 'fund_detail',
             }];
           }
@@ -218,7 +357,8 @@ export const useWatchlistStore = defineStore('watchlist', () => {
               change: detail.realtime?.change,
               nav: latestNav?.nav ?? null,
               nav_date: latestNav?.date ?? null,
-              tradeable: TRADEABLE_FUND_CODES.has(code),
+              // 详情回退拿不到准入字段：有缓存就用缓存，没有就留给页面按需核实。
+              capability: getCachedTradeCapability(code) ?? undefined,
               data_source: 'fund_detail',
             }];
             return;

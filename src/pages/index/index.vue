@@ -54,8 +54,9 @@ import ChatMessageList from '@/components/chat/ChatMessageList.vue';
 import ChatInputArea from '@/components/chat/ChatInputArea.vue';
 import SessionDrawer from '@/components/chat/SessionDrawer.vue';
 import { useChatStore } from '@/stores/chat';
-import { API_BASE, USE_MOCK } from '@/config';
-import { expireAuthAndRedirect, getAuthSession, isAuthSessionValid } from '@/utils/auth';
+import { API_BASE, isMockEnabled } from '@/config';
+import { expireAuthAndRedirect } from '@/utils/auth';
+import { ensureFreshToken, hasSession } from '@/utils/session';
 
 const chatStore = useChatStore();
 
@@ -119,7 +120,7 @@ function checkFetchUnauthorized(response: Response): Response {
  */
 async function streamChat(question: string, onToken: (token: string) => void): Promise<string> {
   // 开发环境（mock 模式）不模拟 AI 流式聊天，直接给出友好提示，由 handleSend 捕获展示
-  if (USE_MOCK) {
+  if (isMockEnabled()) {
     throw new Error('开发环境暂不支持 AI 聊天');
   }
 
@@ -133,12 +134,13 @@ async function streamChat(question: string, onToken: (token: string) => void): P
 
   console.log('[SSE] 发送请求:', requestBody);
 
-  const session = getAuthSession();
-  if (!isAuthSessionValid(session)) {
+  if (!hasSession()) {
     expireAuthAndRedirect();
     throw new Error('登录状态已失效，请重新登录');
   }
-  const token = session.token;
+  // SSE 是直连请求，不经过 request 层，需要在这里主动保证 token 新鲜；
+  // 否则 access 过期时流式请求会直接 401，而流式响应无法像普通请求那样「续期后重放」。
+  const token = await ensureFreshToken();
 
   // 小程序环境：使用 uni.request + enableChunked 实现流式接收
   // #ifdef MP-WEIXIN

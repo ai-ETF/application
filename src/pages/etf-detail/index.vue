@@ -16,12 +16,12 @@
         <text class="state-description">{{ error }}</text>
         <button class="retry-btn" @tap="load">重新加载</button>
       </view>
-      <template v-else-if="detail">
+      <template v-else-if="detail || canLoadMarket">
         <view class="card summary-card">
           <view class="summary-heading">
             <view class="summary-identity"><text class="fund-name">{{ fundName }}</text><text class="fund-code">{{ code }} · {{ canLoadMarket ? '场内 ETF' : '场外基金' }}</text></view>
           </view>
-          <view class="fund-tags"><text class="tag">{{ detail.fund_type || '类型暂无数据' }}</text><text class="tag tag-muted">风险等级：暂无数据</text></view>
+          <view class="fund-tags"><text class="tag">{{ info.fund_type || '类型暂无数据' }}</text><text class="tag tag-muted">{{ riskLabel }}</text></view>
           <view class="price-hero">
             <view><text class="stat-label">{{ canLoadMarket ? (quote ? '实时行情价格（元）' : '最近收盘价（元）') : '单位净值（元）' }}</text><text class="hero-number" :class="[changeClass(dailyChange), { 'hero-empty': primaryValue == null }]">{{ formatNumber(primaryValue, canLoadMarket ? 3 : 4) }}</text></view>
             <view class="hero-change"><text class="stat-label">涨跌金额 / 涨跌幅</text><text :class="changeClass(dailyChange)">{{ formatSignedNumber(dailyAmount, canLoadMarket ? 3 : 4) }}</text><text :class="changeClass(dailyChange)">{{ formatSignedPercent(dailyChange) }}</text></view>
@@ -32,7 +32,6 @@
             <view class="summary-stat"><text class="stat-label">单位净值</text><text class="summary-number" :class="{ 'number-empty': !latestNavItem }">{{ latestNav }}</text><text class="stat-sub">净值日期 {{ latestNavDate }}</text></view>
           </view>
           <text class="update">{{ canLoadMarket ? '行情日期' : '净值日期' }}：{{ canLoadMarket ? quote?.data_date || latestKline?.date || '暂无数据' : latestNavDate }}</text>
-          <text v-if="canLoadMarket" class="update">行情更新时间：{{ formatDateTime(quote?.update_time, '暂无数据') }}</text>
           <text v-if="marketError" class="data-note request-warning">{{ marketError }}</text>
           <view v-if="quote || latestKline" class="intraday-grid">
             <view v-for="field in quoteFields" :key="field.label"><text class="mini-value">{{ formatNumber(field.value, 3) }}</text><text class="stat-label">{{ field.label }}</text></view>
@@ -50,7 +49,7 @@
             <view><view class="comparison-label"><view class="legend-line index-line"></view><text>对应指数</text></view><text class="comparison-value muted-value">暂无数据</text></view>
             <view><view class="comparison-label"><view class="legend-line peer-line"></view><text>同类平均</text></view><text class="comparison-value muted-value">暂无数据</text></view>
           </view>
-          <text v-if="detail.tracking_target" class="index-description">对应指数：{{ detail.tracking_target }}（暂无对比走势）</text>
+          <text v-if="info.tracking_target" class="index-description">对应指数：{{ info.tracking_target }}（暂无对比走势）</text>
           <view class="chart-frame">
           <view v-if="klineLoading && canLoadMarket && metric === 'growth'" class="chart-state">走势加载中...</view>
           <view v-else-if="chartPoints.length < 2" class="chart-state"><view class="empty-chart-icon"><view></view><view></view><view></view></view><text>暂无数据</text><text class="empty-sub">{{ chartPoints.length === 1 ? '仅有一个数据点，暂无法展示走势' : '当前区间暂无可展示的历史数据' }}</text></view>
@@ -64,7 +63,7 @@
           <button class="history-link" @tap="showHistory">查看历史净值 <text>›</text></button>
         </view>
 
-        <view id="profile" class="card">
+        <view v-if="detail" id="profile" class="card">
           <view class="section-heading"><text class="section-title">基金档案</text><text class="section-note">基本信息</text></view>
           <view class="profile-grid"><view><text class="stat-label">成立时间</text><text class="highlight-value">{{ establishmentDate }}</text></view><view><text class="stat-label">基金规模</text><text class="highlight-value">{{ fundScale }}</text></view><view><text class="stat-label">持有人数</text><text class="highlight-value">暂无数据</text></view></view>
           <text v-if="scaleDate" class="data-note">基金规模截至 {{ scaleDate }}</text>
@@ -73,7 +72,7 @@
             <view class="manager-heading"><view class="manager-identity"><view class="manager-avatar">{{ manager === '暂无数据' ? '—' : manager.slice(0, 1) }}</view><text class="manager-name">{{ manager }}</text></view><text class="tag tag-muted">从业时间：暂无数据</text></view>
             <view class="manager-grid"><view><text class="stat-label">年均回报</text><text class="highlight-value">暂无数据</text></view><view><text class="stat-label">任职区间</text><text class="highlight-value">暂无数据</text></view><view><text class="stat-label">任职回报</text><text class="highlight-value">暂无数据</text></view></view>
           </view>
-          <view class="company-row"><text class="info-label">基金公司</text><text class="company-name">{{ detail.manager_company || '暂无数据' }}</text></view>
+          <view class="company-row"><text class="info-label">基金公司</text><text class="company-name">{{ info.manager_company || '暂无数据' }}</text></view>
           <view v-for="field in infoFields" :key="field.label" class="info-row"><text class="info-label">{{ field.label }}</text><text class="info-value">{{ field.value || '暂无数据' }}</text></view>
         </view>
 
@@ -88,16 +87,18 @@
         </view>
 
         <view id="rules" class="card">
-          <view class="section-heading"><text class="section-title">交易规则</text><text class="section-note">{{ tradeable ? '场外模拟交易' : '交易说明' }}</text></view>
+          <view class="section-heading"><text class="section-title">交易规则</text><text class="section-note">{{ supported ? '场外模拟交易' : '交易说明' }}</text></view>
           <view class="rule-context"><text>买入流程</text><text>北京时间 · 15:00 截止</text></view>
-          <view class="buy-flow"><view v-for="(step, index) in buySteps" :key="step.title" class="flow-step"><view class="step-dot"></view><text class="step-title">{{ step.title }}</text><text class="step-date">{{ step.date }}</text><text class="stat-sub">{{ ['提交申请', '预计 T+1', '预计 T+2'][index] }}</text></view></view>
+          <view class="buy-flow"><view v-for="step in buySteps" :key="step.title" class="flow-step"><view class="step-dot"></view><text class="step-title">{{ step.title }}</text><text class="step-date">{{ step.date }}</text><text class="stat-sub">{{ step.note }}</text></view></view>
           <text class="rule-description">{{ buyTimingLabel }}</text>
           <text class="fee-title">买入费率</text>
-          <view class="fee-table"><view class="fee-row fee-head"><text>项目</text><text>内容</text></view><view class="fee-row"><text>起购金额</text><text>10 元（支持定投）</text></view><view class="fee-row"><text>买入手续费</text><view class="fee-content"><text>0.06%</text><text class="fee-original">原费率 0.60%，一折</text></view></view></view>
+          <view class="fee-table"><view class="fee-row fee-head"><text>项目</text><text>内容</text></view><view class="fee-row"><text>起购金额</text><text>{{ minAmountLabel }}</text></view><view v-for="row in purchaseFeeRows" :key="row.label" class="fee-row"><text>{{ row.label }}</text><text>{{ row.rateLabel }}</text></view><view v-if="!purchaseFeeRows.length" class="fee-row"><text>申购费率</text><text>暂无费率数据</text></view></view>
           <text class="fee-title">赎回费率</text>
-          <view class="fee-table"><view class="fee-row fee-head"><text>持有期限</text><text>赎回费率</text></view><view v-for="fee in redemptionFees" :key="fee.period" class="fee-row"><text>{{ fee.period }}</text><text>{{ fee.rate }}</text></view></view>
-          <text class="data-note">以上为原型展示费率，不代表当前基金实际扣费；“支持定投”为规则展示，当前模拟交易仅支持单次申购。日期为周末顺延估算，未接入法定节假日日历，实际费用与确认时间以订单为准。</text>
-          <text v-if="!tradeable" class="data-note">{{ canLoadMarket ? '场内 ETF 仅支持行情与自选，以上为场外申赎规则说明。' : '该基金暂未开放模拟申购，以上仅为规则说明。' }}</text>
+          <view class="fee-table"><view class="fee-row fee-head"><text>持有期限</text><text>赎回费率</text></view><view v-for="row in redemptionFeeRows" :key="row.label" class="fee-row"><text>{{ row.label }}</text><text>{{ row.rateLabel }}</text></view><view v-if="!redemptionFeeRows.length" class="fee-row"><text>赎回费率</text><text>暂无费率数据</text></view></view>
+          <text v-if="settleNote" class="data-note">{{ settleNote }}</text>
+          <text class="data-note">费率为后端返回的平台优惠费率，未配置的档位不展示；日期为周末顺延估算，未接入法定节假日日历，实际扣费与确认时间以订单结果为准。</text>
+          <text v-if="subscribeNote" class="data-note">{{ subscribeNote }}</text>
+          <text v-if="!supported" class="data-note">{{ canLoadMarket ? '场内 ETF 仅支持行情与自选，以上为场外申赎规则说明。' : capability.supportStatus === 'unknown' ? '交易资格暂未核实，以上仅为规则说明，实际能否申购以提交结果为准。' : '该基金暂未开放模拟申购，以上仅为规则说明。' }}</text>
         </view>
 
         <view class="card">
@@ -116,8 +117,8 @@
     </scroll-view>
 
     <view class="actionbar-slot"><view class="actionbar">
-      <button class="favorite-btn" :class="{ 'favorite-only': !tradeable, followed }" :disabled="!code || loading || favoriteLoading" @tap="toggleWatchlist"><text class="favorite-star">{{ followed ? '★' : '☆' }}</text><text>{{ favoriteLoading ? '处理中...' : followed ? '取消自选' : '添加自选' }}</text></button>
-      <button v-if="tradeable" class="purchase-btn" :disabled="!code || loading" @tap="goPurchase">模拟申购 <text>›</text></button>
+      <button class="favorite-btn" :class="{ 'favorite-only': !showPurchaseEntry, followed }" :disabled="!code || loading || favoriteLoading" @tap="toggleWatchlist"><text class="favorite-star">{{ followed ? '★' : '☆' }}</text><text>{{ favoriteLoading ? '处理中...' : followed ? '取消自选' : '添加自选' }}</text></button>
+      <button v-if="showPurchaseEntry" class="purchase-btn" :class="{ 'purchase-disabled': !canPurchase }" :disabled="!code || loading || !canPurchase" @tap="goPurchase">{{ purchaseLabel }}<text v-if="canPurchase"> ›</text></button>
     </view></view>
   </view>
 </template>
@@ -127,29 +128,95 @@
 <script setup lang="ts">
 import { computed, nextTick, ref, watch, getCurrentInstance } from 'vue';
 import { onLoad, onShow, onHide, onUnload } from '@dcloudio/uni-app';
-import { getEtfDetail, getEtfKline, getSpot } from '@/api/modules/market';
-import type { EtfDetailRaw, KlineItemRaw, SpotQuoteRaw } from '@/api/types';
+import { getEtfDetail, getEtfKline, getIntraday } from '@/api/modules/market';
+import type { EtfDetailRaw, IntradayResponseRaw, KlineItemRaw } from '@/api/types';
+import type { WatchlistItem } from '@/types/models.d';
 import { useWatchlistStore } from '@/stores/watchlist';
 import { useAuthStore } from '@/stores/auth';
-import { TRADEABLE_FUND_CODES } from '@/config/portfolio';
-import { formatDateTime } from '@/utils/format';
+import { useTradeCapability } from '@/composables/useTradeCapability';
+import { subscribeBlockedReason, subscribeStatusLabel } from '@/types/tradeCapability';
+import { formatFeeRate } from '@/types/fundTradeProfile';
 
 const code = ref('');
 const detail = ref<EtfDetailRaw | null>(null);
-const spotQuote = ref<SpotQuoteRaw | null>(null);
-// 白名单基金是场外交易标的，不把后端偶尔返回的行情字段当作场外申购净值。
-// 场内基金可独立读取行情和K线，不以详情中的realtime是否存在作为前提。
-const tradeable = computed(() => TRADEABLE_FUND_CODES.has(code.value));
-const quote = computed<SpotQuoteRaw | null>(() => {
-  if (tradeable.value) return null;
-  return [detail.value?.realtime, spotQuote.value].find(candidate => candidate?.code === code.value) || null;
+/** 详情接口结果：404=不在场外目录，503=目录内但净值暂不可用，null=网络/未知 */
+const detailStatus = ref<number | null>(null);
+const detailEmpty = ref(false);
+/** 场内分时行情，由 /api/market/intraday 归一化而来 */
+type MarketQuote = {
+  code: string;
+  name?: string;
+  data_date?: string;
+  price: number;
+  change: number | null;
+  change_pct: number | null;
+  prev_close: number | null;
+  open: number | null;
+  high: number | null;
+  low: number | null;
+};
+const quote = ref<MarketQuote | null>(null);
+// 申购资格完全来自后端（/api/portfolio/funds），前端不再维护任何名单。
+const { capability, profile, load: loadCapability } = useTradeCapability(() => code.value);
+const supported = computed(() => capability.value.supportStatus === 'supported');
+// 场内/场外分流：不在可申购名单内且代码属于场内段。
+// load() 里 capability 与详情并发，只有两者都返回后才会读取本值，
+// 避免可申购的 LOF（如 161831）在资格未知期间被误判为场内而白拉 K 线。
+const canLoadMarket = computed(() => !supported.value && /^(?:5\d{5}|1[568]\d{4})$/.test(code.value));
+/** 明确不支持、或已判定为场内标的（场内不能申购）时隐藏入口；未核实时保留。 */
+const showPurchaseEntry = computed(() => !canLoadMarket.value && capability.value.supportStatus !== 'unsupported');
+/** canSubscribe 为 null（未知）时不拦截。 */
+const canPurchase = computed(() => capability.value.subscribe.canSubscribe !== false);
+const purchaseLabel = computed(() => {
+  const status = capability.value.subscribe.status;
+  if (status === 'suspended') return '暂停申购';
+  if (status === 'subscribing') return '认购期';
+  return '模拟申购';
 });
-// 已有详情行情或交易所基金代码才读取场内接口；场外白名单始终排除。
-const canLoadMarket = computed(() => !tradeable.value && Boolean(quote.value || /^(?:5\d{5}|1[568]\d{4})$/.test(code.value)));
-// 当前后端净值查询未传基金代码，响应外壳 code 不能证明净值归属。
-// 在后端修复并为记录补充 fund_code 前，不能拿默认基金的净值冒充当前基金。
-const history = computed(() => (detail.value?.nav_history || []).filter(item => item.fund_code === code.value));
-const unverifiedNav = computed(() => (detail.value?.nav_history || []).some(item => item.fund_code !== code.value));
+/** 交易规则卡片里的申购说明：状态与金额上限都来自后端，取不到就不写。 */
+const subscribeNote = computed(() => {
+  const cap = capability.value;
+  if (cap.supportStatus !== 'supported') return '';
+  const blocked = subscribeBlockedReason(cap);
+  if (blocked) return blocked;
+  const parts: string[] = [];
+  const statusLabel = subscribeStatusLabel(cap);
+  if (statusLabel) parts.push(`申购状态：${statusLabel}`);
+  if (cap.subscribe.status === 'limited') {
+    const max = cap.subscribe.maxDailyAmount;
+    parts.push(max == null ? '单日累计上限以交易系统为准' : `单日累计申购上限 ${formatAmount(max)} 元`);
+  }
+  return parts.join('；');
+});
+const minAmountLabel = computed(() => {
+  const cap = capability.value;
+  if (cap.supportStatus === 'unsupported') return '不支持申购';
+  if (cap.subscribe.minAmount == null) return '--';
+  return `${formatAmount(cap.subscribe.minAmount)} 元`;
+});
+// 费率、确认节奏、风险全部直接用后端下发的事实；缺失就留空，不用默认值兜底。
+const purchaseFeeRows = computed(() => profile.value.purchaseFeeRows);
+const redemptionFeeRows = computed(() => profile.value.redemptionFeeRows);
+const confirmDelay = computed(() => profile.value.confirmDelay);
+const riskLabel = computed(() => (profile.value.riskLabel ? `风险等级：${profile.value.riskLabel}` : '风险等级：暂无数据'));
+const settleNote = computed(() => {
+  const delay = profile.value.redeemSettleDelay;
+  return delay == null ? '' : `赎回到账：预计 T+${delay}（交易日）`;
+});
+// 详情可能不存在（场内标的），模板统一从这里的空对象取值，避免整页空白。
+const info = computed<Partial<EtfDetailRaw>>(() => detail.value || {});
+// 详情接口当前不返回 nav_history[].fund_code，净值归属由响应外壳 code 保证（load() 已逐条校验）。
+// 一旦后端补齐 fund_code，自动切换为按归属过滤，避免把其他基金的净值安到当前基金上。
+const navHistory = computed(() => {
+  const items = detail.value?.nav_history || [];
+  const tagged = items.filter(item => Boolean(item.fund_code));
+  return tagged.length ? items.filter(item => item.fund_code === code.value) : items;
+});
+const unverifiedNav = computed(() => {
+  const items = detail.value?.nav_history || [];
+  const tagged = items.filter(item => Boolean(item.fund_code));
+  return tagged.length > 0 && !tagged.some(item => item.fund_code === code.value);
+});
 const klineItems = ref<KlineItemRaw[]>([]);
 const loading = ref(true);
 const klineLoading = ref(false);
@@ -174,20 +241,22 @@ const assetLabels = ['基金', '现金', '债券', '股票'];
 const holdingTabs = ['ETF 持仓', '股票持仓', '前十大持仓'];
 const holdingTab = ref(holdingTabs[0]);
 const holdingNoteOpen = ref(false);
-const redemptionFees = [{ period: '不足 7 日', rate: '1.50%' }, { period: '7～29 日', rate: '0.50%' }, { period: '30～179 日', rate: '0.10%' }, { period: '180 日及以上', rate: '免费' }];
 const faqs = [
-  { question: '买入后什么时候确认份额？', answer: '一般场外基金以交易日15:00为截止，之后提交顺延至下一交易日。本页按T+1估算确认日期；模拟订单由后台按该基金的确认周期处理，请在交易记录查看实际确认结果。节假日以后台日历为准。' },
-  { question: '赎回资金多久到账？', answer: '本项目为模拟交易，赎回确认后资金计入模拟现金，不涉及银行卡到账。确认时间及费用以订单结果为准；页面费率表仅作规则展示。' },
+  { question: '买入后什么时候确认份额？', answer: '一般场外基金以交易日15:00为截止，之后提交顺延至下一交易日。本页的确认节奏取自该基金的后端交易规则，模拟订单按同样的确认周期处理，实际结果请在交易记录查看。节假日以后台日历为准。' },
+  { question: '赎回资金多久到账？', answer: '本项目为模拟交易，赎回确认后资金计入模拟现金，不涉及银行卡到账。确认时间及费用以订单结果为准；页面费率表取自后端交易规则，仅作参考。' },
   { question: '联接基金和ETF有什么区别？', answer: '联接基金主要投资于目标ETF，通常通过基金销售渠道按净值申赎；ETF通过证券账户在交易所买卖，成交价格随市场波动。' },
 ];
 const faqOpen = ref([true, false, false]);
 const nowTimestamp = ref(Date.now());
 let clockTimer: ReturnType<typeof setInterval> | undefined;
-const buySteps = computed(() => calculateBuySteps(nowTimestamp.value));
+const buySteps = computed(() => calculateBuySteps(nowTimestamp.value, confirmDelay.value));
 const buyTimingLabel = computed(() => {
   const now = new Date(nowTimestamp.value + 8 * 60 * 60 * 1000);
   const timing = now.getUTCDay() === 0 || now.getUTCDay() === 6 ? '周末申请顺延受理' : now.getUTCHours() >= 15 ? '15:00及之后申请顺延受理' : '15:00前申请当日受理';
-  return `${timing}，预计受理日 ${calculateBuySchedule(nowTimestamp.value).acceptedDate}；下一交易日确认，再下一交易日查看盈亏。`;
+  const schedule = calculateBuySchedule(nowTimestamp.value, confirmDelay.value);
+  // 确认天数取不到时不写 T+N，避免把 QDII 基金说成 T+1。
+  if (schedule.confirmDelay == null) return `${timing}，预计受理日 ${schedule.acceptedDate}；确认与可查看日期以后台订单结果为准。`;
+  return `${timing}，预计受理日 ${schedule.acceptedDate}；预计 T+${schedule.confirmDelay} 确认份额，T+${schedule.confirmDelay + 1} 查看盈亏。`;
 });
 const systemInfo = uni.getSystemInfoSync();
 const headerStyle = ref({ paddingTop: `${(systemInfo.statusBarHeight || 0) + 10}px`, paddingRight: '24rpx', minHeight: '52px' });
@@ -198,8 +267,10 @@ if (capsule?.width) {
   headerStyle.value = { paddingTop: `${capsule.top}px`, paddingRight: `${systemInfo.windowWidth - capsule.left + 12}px`, minHeight: `${capsule.height + 12}px` };
 }
 // #endif
-const fundName = computed(() => detail.value?.short_name || detail.value?.full_name || quote.value?.name || '基金详情');
-const sortedHistory = computed(() => [...history.value].filter(item => dateTimestamp(item.date) != null).sort((a, b) => dateTimestamp(a.date)! - dateTimestamp(b.date)!));
+// 场内标的常常查不到详情（404），此时用自选里记录的基金名兜底，避免标题只剩代码。
+const followedName = computed(() => watchlistStore.followList.find((item: WatchlistItem) => item.etfCode === code.value)?.etfName || '');
+const fundName = computed(() => detail.value?.short_name || detail.value?.full_name || quote.value?.name || followedName.value || code.value || '基金详情');
+const sortedHistory = computed(() => [...navHistory.value].filter(item => dateTimestamp(item.date) != null).sort((a, b) => dateTimestamp(a.date)! - dateTimestamp(b.date)!));
 const recentHistory = computed(() => sortedHistory.value.slice(-10).reverse());
 const latestNavItem = computed(() => [...sortedHistory.value].reverse().find(item => finiteNumber(item.nav) != null));
 const latestKline = computed(() => [...klineItems.value].filter(item => dateTimestamp(item.date) != null).sort((a, b) => dateTimestamp(a.date)! - dateTimestamp(b.date)!).pop());
@@ -293,8 +364,8 @@ const infoFields = computed(() => [
   { label: '跟踪标的', value: detail.value?.tracking_target || detail.value?.benchmark || '' },
   { label: '发行日期', value: detail.value?.issue_date || '' },
   { label: '份额规模', value: detail.value?.share_scale || '' },
-  { label: '管理费', value: detail.value?.management_fee || '' },
-  { label: '托管费', value: detail.value?.custody_fee || '' },
+  { label: '管理费', value: detail.value?.management_fee || annualFeeLabel(profile.value.managementFeeRate) },
+  { label: '托管费', value: detail.value?.custody_fee || annualFeeLabel(profile.value.custodyFeeRate) },
   { label: '最高申购费', value: detail.value?.purchase_fee || '' },
   { label: '最高赎回费', value: detail.value?.redemption_fee || '' },
   { label: '最高认购费', value: detail.value?.subscription_fee || '' },
@@ -329,44 +400,97 @@ async function load() {
   marketError.value = '';
   klineError.value = '';
   detail.value = null;
-  spotQuote.value = null;
+  detailStatus.value = null;
+  detailEmpty.value = false;
+  quote.value = null;
   klineItems.value = [];
   authStore.restoreSession();
   if (authStore.isAuthenticated) void watchlistStore.fetchFollowList();
 
+  // 详情与申购资格并发：资格请求约 480B，但决定场内/场外分流，不能串行等待。
+  await Promise.all([loadDetail(), loadCapability()]);
+
+  if (canLoadMarket.value) {
+    // 场内标的：详情只用于补基金档案，行情与走势走分时 + K 线，互不阻塞。
+    await loadMarket();
+    loading.value = false;
+    if (!detail.value && !quote.value && !klineItems.value.length) {
+      error.value = detailEmpty.value
+        ? '基金详情接口未返回有效数据'
+        : detailStatus.value != null
+          ? getDetailErrorMessage(detailStatus.value)
+          : '场内行情暂时无法获取，请检查网络后重试';
+    }
+    return;
+  }
+
+  // 场外基金：净值只来自详情接口，取不到就没有可展示的数据。
+  loading.value = false;
+  if (!detail.value) {
+    error.value = detailEmpty.value ? '基金详情接口未返回有效数据' : getDetailErrorMessage(detailStatus.value);
+  }
+}
+
+/** 读取基金详情；失败只记录状态，由 load() 决定是否降级为「仅场内行情」。 */
+async function loadDetail() {
   try {
     const detailResult = await getEtfDetail(code.value);
     if (String(detailResult?.code).match(/^\d{6}/)?.[0] !== code.value) throw new Error('基金详情代码与请求不一致');
-    detail.value = detailResult;
-    if (!detailResult?.realtime && !detailResult?.nav_history?.length && !detailResult?.short_name && !detailResult?.full_name) {
-      error.value = '基金详情接口未返回有效数据';
+    if (!detailResult?.nav_history?.length && !detailResult?.short_name && !detailResult?.full_name) {
+      detailEmpty.value = true;
       return;
     }
+    detail.value = detailResult;
   } catch (e) {
-    const statusCode = getHttpStatus(e);
-    console.error(`[EtfDetail] 加载详情失败: HTTP ${statusCode ?? 'network'}`, e);
-    error.value = getDetailErrorMessage(statusCode);
-    return;
-  } finally {
-    loading.value = false;
+    detailStatus.value = getHttpStatus(e);
+    console.warn(`[EtfDetail] 加载详情失败: HTTP ${detailStatus.value ?? 'network'}`, e);
   }
+}
 
-  // 实测详情可能没有实时行情，但独立K线接口仍有历史数据，不能以quote为空提前退出。
-  if (!canLoadMarket.value) return;
-
+/** 读取场内分时行情与 K 线；两者独立降级，任一失败不影响另一个。 */
+async function loadMarket() {
   klineLoading.value = true;
   try {
-    const [spot, kline] = await Promise.allSettled([
-      quote.value ? Promise.resolve({ data: quote.value, error: null }) : getSpot(code.value),
+    const [intradayResult, klineResult] = await Promise.allSettled([
+      getIntraday(code.value),
       getEtfKline(code.value, 'daily', 600),
     ]);
-    if (spot.status === 'fulfilled' && spot.value.data?.code === code.value) spotQuote.value = spot.value.data;
-    else marketError.value = spot.status === 'rejected' ? '行情加载失败，可重新加载后重试。' : '暂无当前基金实时行情。';
-    if (kline.status === 'fulfilled' && kline.value.code === code.value) klineItems.value = kline.value.items || [];
-    else klineError.value = kline.status === 'rejected' ? '历史行情加载失败，可重新加载后重试。' : '历史行情代码不匹配，未展示该数据。';
+    if (intradayResult.status === 'fulfilled') {
+      const normalized = normalizeQuote(intradayResult.value);
+      if (normalized) quote.value = normalized;
+      // 非交易日或当日尚无分钟线时后端返回 200 + 全 0 摘要，这不是错误，回落到 K 线收盘价。
+      else marketError.value = '暂无当日分时数据，已改用最近交易日收盘行情。';
+    } else {
+      marketError.value = '分时行情加载失败，可重新加载后重试。';
+    }
+    if (klineResult.status === 'fulfilled' && String(klineResult.value?.code).match(/^\d{6}/)?.[0] === code.value) {
+      klineItems.value = klineResult.value.items || [];
+    } else {
+      klineError.value = klineResult.status === 'rejected' ? '历史行情加载失败，可重新加载后重试。' : '历史行情代码不匹配，未展示该数据。';
+    }
   } finally {
     klineLoading.value = false;
   }
+}
+
+/** 把分时响应归一化为页面行情模型；无有效价格（全 0 摘要）时返回 null。 */
+function normalizeQuote(raw: IntradayResponseRaw | null | undefined): MarketQuote | null {
+  if (!raw || String(raw.code).match(/^\d{6}/)?.[0] !== code.value) return null;
+  const price = finiteNumber(raw.current);
+  if (price == null || price <= 0) return null;
+  const prevClose = finiteNumber(raw.prev_close);
+  return {
+    code: raw.code,
+    name: raw.name || undefined,
+    data_date: raw.date,
+    price,
+    change: prevClose != null && prevClose > 0 ? Number((price - prevClose).toFixed(4)) : null,
+    change_pct: finiteNumber(raw.change_pct),
+    prev_close: prevClose,
+    open: finiteNumber(raw.open),
+    high: finiteNumber(raw.high),
+    low: finiteNumber(raw.low),
+  };
 }
 
 function drawChart() {
@@ -436,7 +560,8 @@ async function toggleWatchlist() {
 }
 
 function goPurchase() {
-  if (!tradeable.value || !code.value) return;
+  // 暂停申购/认购期由后端状态决定，前端只做入口拦截，不代替后端判断。
+  if (!canPurchase.value || !code.value) return;
   const name = quote.value?.name || detail.value?.short_name || detail.value?.full_name || '';
   uni.navigateTo({
     url: `/pages/purchase/index?code=${encodeURIComponent(code.value)}&name=${encodeURIComponent(name)}`,
@@ -474,11 +599,12 @@ async function scrollTo(id: string) {
 }
 
 /** 仅处理北京时间15:00截止及周末；无交易日历接口，法定休市日不猜测。 */
-function calculateBuySteps(timestamp: number) {
-  return calculateBuySchedule(timestamp).steps;
+function calculateBuySteps(timestamp: number, confirmDelay: number | null) {
+  return calculateBuySchedule(timestamp, confirmDelay).steps;
 }
 
-function calculateBuySchedule(timestamp: number) {
+/** 按北京时间估算买入流程；确认周期来自后端 confirm_delay，取不到就留空。 */
+function calculateBuySchedule(timestamp: number, confirmDelay: number | null) {
   const now = new Date(timestamp + 8 * 60 * 60 * 1000);
   const submission = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()));
   const isWeekend = (date: Date) => date.getUTCDay() === 0 || date.getUTCDay() === 6;
@@ -487,13 +613,29 @@ function calculateBuySchedule(timestamp: number) {
     do { next.setUTCDate(next.getUTCDate() + 1); } while (isWeekend(next));
     return next;
   };
+  const advanceTradingDays = (date: Date, days: number) => {
+    let cursor = new Date(date.getTime());
+    for (let index = 0; index < days; index += 1) cursor = nextTradingDay(cursor);
+    return cursor;
+  };
   let effective = new Date(submission.getTime());
   if (isWeekend(effective)) { while (isWeekend(effective)) effective.setUTCDate(effective.getUTCDate() + 1); }
   else if (now.getUTCHours() >= 15) effective = nextTradingDay(effective);
-  const confirmed = nextTradingDay(effective);
-  const visible = nextTradingDay(confirmed);
+  const delay = confirmDelay == null ? null : Math.max(0, confirmDelay);
+  const confirmed = delay == null ? null : advanceTradingDays(effective, delay);
+  // 盈亏在确认后的下一交易日才能看到，与后端「确认日 → 可用日」的关系一致。
+  const visible = confirmed ? nextTradingDay(confirmed) : null;
   const format = (date: Date) => `${String(date.getUTCMonth() + 1).padStart(2, '0')}-${String(date.getUTCDate()).padStart(2, '0')}`;
-  return { acceptedDate: format(effective), steps: [{ title: '现在买入', date: format(submission) }, { title: '确认份额', date: format(confirmed) }, { title: '查看盈亏', date: format(visible) }] };
+  const pendingNote = '确认周期未知';
+  return {
+    acceptedDate: format(effective),
+    confirmDelay: delay,
+    steps: [
+      { title: '现在买入', date: format(submission), note: '提交申请' },
+      { title: '确认份额', date: confirmed ? format(confirmed) : '--', note: delay == null ? pendingNote : `预计 T+${delay}` },
+      { title: '查看盈亏', date: visible ? format(visible) : '--', note: delay == null ? pendingNote : `预计 T+${delay + 1}` },
+    ],
+  };
 }
 
 function formatSignedNumber(value: number | null, digits: number) {
@@ -502,6 +644,18 @@ function formatSignedNumber(value: number | null, digits: number) {
 
 function formatNumber(value: number | null | undefined, digits: number): string {
   return finiteNumber(value) == null ? '暂无数据' : Number(value).toFixed(digits);
+}
+
+/** 金额展示：整数不带小数（起购 10 元而不是 10.00 元）。 */
+function formatAmount(value: number): string {
+  return Number.isInteger(value) ? String(value) : value.toFixed(2);
+}
+
+/** 年费率（管理费/托管费）：0.005 → 0.5%/年；缺失返回空串，交给调用方显示「暂无数据」。 */
+function annualFeeLabel(rate: number | null): string {
+  if (rate == null) return '';
+  if (rate === 0) return '0%/年';
+  return `${formatFeeRate(rate)}/年`;
 }
 
 function formatSignedPercent(value: number | null | undefined): string {
@@ -517,7 +671,9 @@ function getHttpStatus(errorValue: unknown): number | null {
 
 function getDetailErrorMessage(statusCode: number | null): string {
   if (statusCode === 400) return '基金代码格式无效';
-  if (statusCode === 404) return '基金不存在或详情接口未收录';
+  // 后端语义：404=目录外代码（含场内 ETF），503=目录内但历史净值暂时不可用，二者不能混为一谈。
+  if (statusCode === 404) return canLoadMarket.value ? '该代码不在基金目录内，且暂无可用场内行情' : '该基金不在支持目录内（当前仅收录场外基金）';
+  if (statusCode === 503) return '该基金历史净值暂时不可用，请稍后重试';
   if (statusCode != null && statusCode >= 500) return '基金详情服务暂时不可用，请稍后重试';
   if (statusCode != null) return `基金详情加载失败（HTTP ${statusCode}）`;
   return '基金详情暂时无法获取，请检查网络后重试';
@@ -660,6 +816,8 @@ button[disabled] { opacity: .45; background: transparent; color: inherit; }
 .favorite-star { font-size: 36rpx; }.favorite-only { background: #F6E8CB; }
 .purchase-btn { flex: 1.6; min-height: 88rpx; line-height: 88rpx; border-radius: 18rpx; color: #fff; background: #BB7F28; font-size: 28rpx; font-weight: 600; }.purchase-btn text { margin-left: 16rpx; font-size: 32rpx; }
 .purchase-btn[disabled] { background: #BB7F28; color: #fff; }
+/* 暂停申购/认购期：按钮保留在原来的位置，只作灰化说明，不隐藏入口。 */
+.purchase-btn.purchase-disabled, .purchase-btn.purchase-disabled[disabled] { background: #CFC5B4; color: #FFFDF8; font-weight: 500; }
 .state-card { margin-top: 24rpx; padding: 72rpx 36rpx; display: flex; flex-direction: column; align-items: center; gap: 24rpx; background: #fff; border-radius: 28rpx; color: #978D7F; text-align: center; }
 .state-title { font-size: 30rpx; color: #5D5142; }.state-description { font-size: 25rpx; line-height: 1.7; }
 .retry-btn { padding: 18rpx 40rpx; background: #F7EACF; color: #A36D20; border-radius: 14rpx; }

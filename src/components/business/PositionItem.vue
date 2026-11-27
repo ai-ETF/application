@@ -194,12 +194,15 @@ function handleClick() {
   font-weight: $font-weight-bold;
   color: $color-text-primary;
   line-height: 1.2;
+  @include numeric;
 }
 
 .shares {
-  margin-top: $spacing-xs;
+  margin-top: $gap-tight;
   font-size: $font-size-sm;
   color: $color-text-primary;
+  line-height: 1.3;
+  @include numeric;
 }
 
 .body-right {
@@ -210,11 +213,14 @@ function handleClick() {
   font-size: $font-size-2xl;
   font-weight: $font-weight-bold;
   line-height: 1.2;
+  @include numeric;
 }
 
 .profit-percent {
-  margin-top: $spacing-xs;
+  margin-top: $gap-tight;
   font-size: $font-size-sm;
+  line-height: 1.3;
+  @include numeric;
 }
 
 /* 涨跌颜色：红涨绿跌，与全局语义色一致 */

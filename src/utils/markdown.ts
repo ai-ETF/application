@@ -6,12 +6,12 @@
  * 供 ChatMessageBubble 等组件使用
  */
 
-import { Marked } from 'marked';
+import { marked } from 'marked';
 import { markedHighlight } from 'marked-highlight';
 import hljs from 'highlight.js';
 
-// 创建 marked 实例
-const marked = new Marked(
+// 创建 marked 实例（marked v4 无 Marked 具名导出，改用单例实例的 use() 注入扩展）
+marked.use(
   markedHighlight({
     langPrefix: 'hljs language-',
     highlight(code: string, lang: string) {

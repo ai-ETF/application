@@ -132,13 +132,16 @@
   margin: 16rpx 0;
   border-collapse: collapse;
   font-size: 24rpx;
+  /* 表格内的数字默认等宽，避免同一列小数位错位 */
+  font-variant-numeric: tabular-nums;
 }
 
 .markdown-body th,
 .markdown-body td {
-  padding: 12rpx 16rpx;
+  padding: 16rpx 20rpx;
   border: 2rpx solid $color-border;
   text-align: left;
+  line-height: 1.5;
 }
 
 .markdown-body th {

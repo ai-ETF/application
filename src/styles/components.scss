@@ -1,0 +1,288 @@
+/**
+ * ============================================
+ * 全局语义组件类（Global Components）
+ * ============================================
+ * 定位：跨页面"视觉契约完全一致"的部件。这类东西写进组件 scoped 里
+ *       只会被复制 N 遍，且各版本之间会悄悄漂移。
+ *
+ * 约定：
+ * 1. 一律使用 `app-` 前缀 + BEM（.app-list__item），与业务类名隔离
+ * 2. 只放"结构 + 节奏"，不放具体业务外观（那是页面的活）
+ * 3. 特异性为 (0,1,0)，低于任何 scoped 样式 (0,2,0)，
+ *    所以组件想改某个属性直接写同名声明即可，无需 !important
+ * 4. 需要参数化时用 @include 对应 mixin，而不是往全局类上加修饰符
+ *
+ * 依赖：variables.scss / mixins.scss（由 vite additionalData 注入）
+ */
+
+@use "variables" as *;
+@use "mixins" as *;
+
+/* ============================================
+ * 页面头（返回 + 标题 + 右侧占位）
+ * ============================================
+ * 交易记录 / 风险测评 / 基金详情三页原本各写一套，结构完全一致。
+ * 用法：
+ *   <view class="app-page-head">
+ *     <view class="app-page-head__back" @tap="back">‹</view>
+ *     <text class="app-page-head__title">交易记录</text>
+ *     <view class="app-page-head__extra"></view>
+ *   </view>
+ */
+
+.app-page-head {
+  @include flex(row, space-between, center);
+  padding: $gap-block 0;
+}
+
+/** 返回按钮：视觉箭头较小，但热区按 44px 给足 */
+.app-page-head__back {
+  @include flex-center;
+  width: $hit-height;
+  height: $hit-height;
+  margin-left: -$gap-inline;
+  font-size: 56rpx;
+  line-height: 1;
+  color: $color-text-primary;
+
+  &:active {
+    opacity: 0.6;
+  }
+}
+
+.app-page-head__title {
+  font-size: $font-size-xl;
+  font-weight: $font-weight-semibold;
+  color: $color-text-primary;
+}
+
+/** 右侧占位：与返回键等宽，保证标题视觉居中 */
+.app-page-head__extra {
+  width: $hit-height;
+  height: $hit-height;
+}
+
+/* ============================================
+ * 卡片
+ * ============================================ */
+
+/**
+ * 标准卡片：白底 + 暖调边框 + 中圆角 + 轻阴影
+ * 用法：<view class="app-card"> ... </view>
+ * 不在此提供尺寸/阴影变体：需要更强存在感的卡片，
+ * 在页面 scoped 里覆盖同名属性即可（特异性天然更高），
+ * 卡片变体一多，全局契约就失效了。
+ */
+.app-card {
+  @include card;
+  box-shadow: $shadow-sm;
+}
+
+/* ============================================
+ * 列表 —— 两种范式，禁止混用
+ * ============================================ */
+
+/**
+ * 卡片式列表
+ * 项本身是带边框/圆角的卡片，靠间隙分隔，不加分割线。
+ * 用法：
+ *   <view class="app-list">
+ *     <view class="app-list__item"> ... </view>
+ *   </view>
+ */
+.app-list {
+  display: flex;
+  flex-direction: column;
+
+  > .app-list__item + .app-list__item {
+    margin-top: $gap-list;
+  }
+}
+
+/**
+ * 分隔式列表容器
+ * 项是无边框的行，靠 2rpx 分割线分隔，不加间隙。
+ * 适合设置菜单、费率明细、信息行等"同一实体内部的多条属性"。
+ *
+ * 职责划分：容器只负责外壳（卡片底色/圆角/裁切），
+ *          行与行之间的分割线由行自己提供（.app-row 或 @include divided-row），
+ *          避免容器和行各写一条 border-top 造成重复声明。
+ *
+ * 用法：<view class="app-list app-list--divided"> ... </view>
+ */
+.app-list--divided {
+  @include card;
+  overflow: hidden;
+
+  > .app-list__item {
+    margin-top: 0;
+    /* 行内容必须与卡片自身内边距对齐，否则和上下卡片的图标错位 4px */
+    padding-left: $card-padding;
+    padding-right: $card-padding;
+  }
+}
+
+/**
+ * 分隔式列表的行
+ * 单独使用时可脱离 .app-list--divided，自带行间分割线
+ */
+.app-row {
+  @include divided-row;
+}
+
+/** 行内左侧图文组合：图标 + 文字，间距 16px（行布局的常规值，比正文内联间距更大） */
+.app-row__main {
+  @include flex(row, flex-start, center);
+  flex: 1;
+  min-width: 0;
+
+  @include icon-gap($gap: $gap-block);
+}
+
+/** 行内右侧：标签 + 箭头，整体右对齐 */
+.app-row__extra {
+  @include flex(row, flex-end, center);
+  flex-shrink: 0;
+  margin-left: $gap-block;
+
+  @include icon-gap($gap: $gap-tight);
+}
+
+/* ============================================
+ * 区块
+ * ============================================ */
+
+/** 区块之间的垂直节奏 */
+.app-section + .app-section {
+  margin-top: $gap-section;
+}
+
+/**
+ * 区块标题行（标题在左，操作在右）
+ * 用法：
+ *   <view class="app-section__head">
+ *     <text class="app-section__title">持仓明细</text>
+ *     <text class="app-section__extra">全部</text>
+ *   </view>
+ */
+.app-section__head {
+  @include section-heading;
+
+  @include icon-gap;
+}
+
+.app-section__title {
+  font-size: $font-size-lg;
+  font-weight: $font-weight-semibold;
+  color: $color-text-primary;
+}
+
+.app-section__extra {
+  font-size: $font-size-sm;
+  color: $color-text-tertiary;
+}
+
+/* ============================================
+ * 数字与徽标
+ * ============================================ */
+
+/** 等宽数字：任何需要纵向对齐的金额/价格/涨跌幅都必须加 */
+.app-num {
+  @include numeric;
+}
+
+/**
+ * 涨跌徽标（胶囊底色）
+ * 用法：<view class="app-badge app-badge--up"><text>+1.24%</text></view>
+ *       或 <text class="app-badge app-badge--down app-badge--text">-0.86%</text>
+ */
+.app-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: $gap-tight $gap-inline;
+  border-radius: $radius-full;
+  font-size: $font-size-xs;
+  font-weight: $font-weight-semibold;
+  @include numeric;
+}
+
+.app-badge--up {
+  color: $color-up;
+  background-color: $color-up-bg;
+}
+
+.app-badge--down {
+  color: $color-down;
+  background-color: $color-down-bg;
+}
+
+.app-badge--neutral {
+  color: $color-text-tertiary;
+  background-color: $color-border-light;
+}
+
+.app-badge--brand {
+  color: $color-brand-primary;
+  background-color: $color-brand-bg;
+}
+
+/* ============================================
+ * 状态区块（加载 / 空 / 错误）
+ * ============================================ */
+
+/**
+ * 用法：
+ *   <view class="app-state">
+ *     <text class="app-state__text">正在加载...</text>
+ *   </view>
+ */
+.app-state {
+  @include state-block;
+}
+
+.app-state__text {
+  font-size: $font-size-base;
+  color: $color-text-tertiary;
+  line-height: 1.5;
+}
+
+.app-state__title {
+  margin-top: $gap-block;
+  font-size: $font-size-lg;
+  font-weight: $font-weight-medium;
+  color: $color-text-secondary;
+}
+
+.app-state__hint {
+  margin-top: $gap-inline;
+  font-size: $font-size-base;
+  color: $color-text-tertiary;
+}
+
+.app-state__action {
+  @include state-action;
+}
+
+/** 空状态顶部的图标圆底 */
+.app-state__icon {
+  @include flex-center;
+  width: 120rpx;
+  height: 120rpx;
+  margin-bottom: $gap-block;
+  background-color: $color-brand-bg;
+  border-radius: $radius-circle;
+}
+
+/** 错误态文字用涨色（红），与全局语义色一致 */
+.app-state--error .app-state__text {
+  color: $color-up;
+}
+
+/* ============================================
+ * 分割线
+ * ============================================ */
+
+.app-divider {
+  @include divider;
+}

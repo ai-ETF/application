@@ -21,23 +21,29 @@
 <template>
   <view class="page-container">
     <!-- ==================== 顶部 Tab 切换 ==================== -->
-    <view class="top-tab" :style="{ paddingTop: statusBarHeight + 10 + 'px' }">
-      <view
-        class="tab-item"
-        :class="{ 'tab-item--active': activeTab === 'follow' }"
-        @tap="switchTab('follow')"
-      >
-        <text class="tab-text">关注</text>
-        <view v-if="activeTab === 'follow'" class="tab-indicator"></view>
+    <!-- 微信胶囊由系统绘制在页面之上。Tab 区只占胶囊左侧的安全区，
+         右侧用等宽占位块顶住，Tab 文字不会进入胶囊范围。 -->
+    <view class="top-nav" :style="{ paddingTop: navStripTop + 'px' }">
+      <view class="top-tab">
+        <view
+          class="tab-item"
+          :class="{ 'tab-item--active': activeTab === 'follow' }"
+          @tap="switchTab('follow')"
+        >
+          <text class="tab-text">关注</text>
+          <view v-if="activeTab === 'follow'" class="tab-indicator"></view>
+        </view>
+        <view
+          class="tab-item"
+          :class="{ 'tab-item--active': activeTab === 'position' }"
+          @tap="switchTab('position')"
+        >
+          <text class="tab-text">持仓</text>
+          <view v-if="activeTab === 'position'" class="tab-indicator"></view>
+        </view>
       </view>
-      <view
-        class="tab-item"
-        :class="{ 'tab-item--active': activeTab === 'position' }"
-        @tap="switchTab('position')"
-      >
-        <text class="tab-text">持仓</text>
-        <view v-if="activeTab === 'position'" class="tab-indicator"></view>
-      </view>
+      <!-- 胶囊占位：宽度取自 getMenuButtonBoundingClientRect，不写死机型常量 -->
+      <view class="top-nav__capsule" :style="{ width: capsuleGutter + 'px' }"></view>
     </view>
 
     <!-- ==================== 关注列表内容 ==================== -->
@@ -102,9 +108,10 @@
                 <text class="etf-price">{{ item.hasQuote ? formatPrice(item.latestPrice) : '--' }}</text>
               </view>
 
-              <!-- 涨跌幅 -->
+              <!-- 涨跌幅：与价格分开判断。后端自选接口不含涨跌幅，
+                   缺失时显示 --，绝不能渲染成 +0.00%（那是虚假信息） -->
               <view class="ytd-section">
-                <view v-if="item.hasQuote" class="ytd-badge" :class="item.changePercent >= 0 ? 'profit' : 'loss'">
+                <view v-if="item.hasChange" class="ytd-badge" :class="item.changePercent >= 0 ? 'profit' : 'loss'">
                   <text class="ytd-text">{{ formatChange(item.changePercent) }}</text>
                 </view>
                 <text v-else class="ytd-text muted-value">--</text>
@@ -126,7 +133,7 @@
                 <view class="etf-meta">
                   <view class="market-tag">{{ channelOf(item) }}</view>
                   <text class="etf-code">{{ item.code }}</text>
-                  <text v-if="item.tradeable" class="tradeable-label">支持申购</text>
+                  <text v-if="subscribeTag(item)" class="tradeable-label" :class="{ 'tradeable-muted': item.capability?.subscribe.canSubscribe === false }">{{ subscribeTag(item) }}</text>
                 </view>
             </view>
 
@@ -239,6 +246,7 @@
           <PositionItem
             v-for="item in positionList"
             :key="item.fundCode"
+            class="position-item"
             :fund-name="item.fundName"
             :fund-code="item.fundCode"
             :holding-amount="item.holdingAmount"
@@ -285,9 +293,10 @@ import { getAccountSummary, getPositions } from '@/api/modules/portfolio';
 import { useSystemInfo } from '@/composables/useSystemInfo';
 import { formatDateTime, formatMoney, formatPercent } from '@/utils/format';
 
-const { statusBarHeight } = useSystemInfo();
+const { navStripTop, capsuleGutter } = useSystemInfo();
 import type { WatchlistItem, HoldingItem } from '@/types/models.d';
 import type { SearchResultRaw } from '@/api/types';
+import { subscribeStatusLabel } from '@/types/tradeCapability';
 
 // ==================== Store ====================
 
@@ -462,8 +471,20 @@ function marketOf(code: string): string {
 }
 
 function channelOf(item: SearchResultRaw): string {
-  if (item.data_source === 'fund_detail' || item.tradeable) return '场外';
+  // 后端确认在模拟申购名单内的，一律属于场外标的；否则退回代码段推断。
+  if (item.data_source === 'fund_detail' || item.capability?.supportStatus === 'supported') return '场外';
   return marketOf(item.code);
+}
+
+/**
+ * 申购状态标签。只展示后端明确下发的事实：
+ * 字段缺失（未核实）或 status=unknown 时不显示标签，而不是显示「未知」或「支持申购」。
+ */
+function subscribeTag(item: SearchResultRaw): string {
+  const capability = item.capability;
+  if (!capability || capability.supportStatus !== 'supported') return '';
+  const label = subscribeStatusLabel(capability);
+  return label === '开放申购' ? '支持申购' : label;
 }
 
 function formatSearchPrice(item: SearchResultRaw): string {
@@ -672,8 +693,24 @@ async function fetchPortfolio() {
 }
 
 /* ==================== 顶部 Tab 样式 ==================== */
-.top-tab {
+/* 留白在这一层：padding 与固定 height 写在同一个元素上时，
+   全局 box-sizing: border-box 会让 padding 向内挤压内容区
+   （96rpx 高装不下 54px 的 padding，内容区直接被压成 0）。 */
+.top-nav {
   flex-shrink: 0;
+  display: flex;
+  align-items: stretch;
+  background-color: $color-bg-primary;
+}
+
+/* 胶囊占位块：宽度由内联 style 给出（胶囊实测值），只负责不收缩、不参与均分 */
+.top-nav__capsule {
+  flex-shrink: 0;
+}
+
+.top-tab {
+  flex: 1;
+  min-width: 0;
   display: flex;
   height: 96rpx;
   background-color: $color-bg-primary;
@@ -758,27 +795,34 @@ async function fetchPortfolio() {
 /* ==================== 列表标题行 ==================== */
 .list-header {
   @include flex(row, flex-start, center);
-  padding-top: $spacing-sm;
-  padding-bottom: $spacing-sm;
+  /* 卡片自身有 16px 内边距，表头必须同样缩进，否则「标的」会比卡片内文字左出 16px */
+  padding: $spacing-sm $spacing-base;
+  /* 列间距与 .etf-item 一致：列宽相同但起点不同，右对齐列仍会错开 */
+  .header-name + .header-price,
+  .header-price + .header-ytd {
+    margin-left: $spacing-md;
+  }
 }
 
 .header-text {
-  font-size: $font-size-xs;
-  color: $color-text-tertiary;
+  /* 10px + tertiary 会让表头几乎从视觉上消失，失去「这一列是什么」的引导作用 */
+  font-size: $font-size-sm;
+  color: $color-text-secondary;
   font-weight: $font-weight-medium;
 }
 
 .header-name {
-  flex: 3;
+  flex: 1;
+  min-width: 0;
 }
 
 .header-price {
-  flex: 1;
+  flex: 0 0 128rpx;
   text-align: right;
 }
 
 .header-ytd {
-  flex: 1;
+  flex: 0 0 144rpx;
   text-align: right;
 }
 
@@ -792,9 +836,9 @@ async function fetchPortfolio() {
 .etf-list {
   display: flex;
   flex-direction: column;
-  .swipe-row + .swipe-row {
-    margin-top: $spacing-sm;
-  }
+  /* 两种渲染结构共用同一项间距：自选列表外层是 .swipe-row，搜索结果是 .etf-item 直排 */
+  @include stack('.swipe-row');
+  @include stack('.etf-item');
 }
 
 .swipe-row {
@@ -818,17 +862,25 @@ async function fetchPortfolio() {
   }
 }
 
-/* 左侧名称：权重 3 */
+/* 左侧名称：剩余空间全给它，min-width:0 是截断生效的前提 */
 .etf-info {
-  flex: 3;
+  flex: 1;
   min-width: 0;
 }
 
+/* 基金全名很长（「华泰柏瑞上证科创板50成份ETF联接A」约 19 字），
+   而信息量集中在尾部（联接 A / 联接 C 是份额类别，费率不同）。
+   单行只能放 11 个字，必然把最关键的 A/C 吃掉，所以给两行。 */
 .etf-name {
   font-size: $font-size-base;
   font-weight: $font-weight-semibold;
   color: $color-text-primary;
-  @include text-ellipsis(1);
+  line-height: 1.35;
+  @include text-ellipsis(2);
+  /* 中文可在任意字间断行；英文单词（ETF、A/C）保持完整。
+     用 break-all 会把 "ETF" 拆成 "E"+"TF"，把份额类别 "联接A" 拆得看不出类别。 */
+  word-break: normal;
+  overflow-wrap: break-word;
 }
 
 .etf-meta {
@@ -846,56 +898,82 @@ async function fetchPortfolio() {
   padding: 0 $spacing-sm;
   background-color: $color-brand-bg;
   border-radius: $radius-sm;
-  font-size: $font-size-xs;
+  /* 10px 是注释级字号，作为「可读的识别信息」偏小，抬到 11px */
+  font-size: 22rpx;
   color: $color-brand-primary;
   font-weight: $font-weight-medium;
 }
 
 .etf-code {
-  font-size: $font-size-xs;
+  /* 10px 低于移动端可读性下限（iOS HIG / Material 均建议正文 ≥12px），
+     代码是用户核对的依据，不能只当装饰 */
+  font-size: $font-size-sm;
   color: $color-text-tertiary;
+  @include numeric;
 }
 
 .tradeable-label {
   margin-left: $spacing-xs;
   color: $color-brand-primary;
-  font-size: 20rpx;
+  font-size: 22rpx;
 }
 
-/* 最新价格：权重 1，右对齐 */
+/* 暂停申购/认购期：保留标签但弱化，避免和「支持申购」同色混淆 */
+.tradeable-muted {
+  color: $color-text-tertiary;
+}
+
+/* 最新价格：固定列宽，右对齐。
+   用固定宽度而不是 flex 比例：比例会让列宽随屏幕浮动，
+   导致小数点不在同一竖线上，且名称列可用宽度不可预测（截断点乱跳）。 */
 .price-section {
-  flex: 1;
+  flex: 0 0 128rpx;
   text-align: right;
 }
 
 .etf-price {
-  font-size: $font-size-base;
-  font-weight: $font-weight-semibold;
+  /* 价格是列表的数值主体，必须比名称更重：字号 +2px、字重加粗 */
+  font-size: 32rpx;
+  font-weight: $font-weight-bold;
   color: $color-text-primary;
+  line-height: 1.25;
+  @include numeric;
 }
 
-/* 涨跌幅：权重 1，右对齐 */
+/* 涨跌幅 / 操作列：固定宽度，容得下「+ 添加」「已添加」「+12.34%」 */
 .ytd-section {
-  flex: 1;
+  flex: 0 0 144rpx;
   @include flex(row, flex-end, center);
 }
 
+/* 涨跌幅容器
+ *
+ * 原本是「浅色药丸 + 10px 小字」。但那套语言属于**标签**（如「沪」「场外」
+ * 「已添加」），套在核心数值上等于主动弱化：涨跌幅是用户最先看的信息，
+ * 字号却和代码、表头一样是 10px，层级完全倒挂。
+ *
+ * 现在改为纯数字：去掉底色与内边距，靠「15px + 加粗 + 饱和色」表达权重，
+ * 让数值本身承担视觉重量，而不是依赖一块浅色背景。
+ */
+/* 药丸基础形态：只有「状态标签」用它（如「已添加」）。
+   数值类的 profit / loss 在下面被覆盖成无底色。 */
 .ytd-badge {
   padding: $spacing-xs $spacing-sm;
   border-radius: $radius-full;
 }
 
-.ytd-badge.profit {
-  background-color: $color-up-bg;
-}
-
+.ytd-badge.profit,
 .ytd-badge.loss {
-  background-color: $color-down-bg;
+  padding: 0;
+  background-color: transparent;
 }
 
 .ytd-text {
-  font-size: $font-size-xs;
-  font-weight: $font-weight-semibold;
+  /* 10px → 15px：与名称同级、略低于价格，对应「价格 → 涨跌幅 → 名称」的阅读顺序 */
+  font-size: 30rpx;
+  font-weight: $font-weight-bold;
+  line-height: 1.25;
+  @include numeric;
 }
 
 .ytd-badge.profit .ytd-text {
@@ -959,18 +1037,20 @@ async function fetchPortfolio() {
 }
 
 .add-btn-text {
-  font-size: $font-size-xs;
+  font-size: 22rpx;
   font-weight: $font-weight-semibold;
   color: $color-brand-primary;
 }
 
-/* 已添加置灰态 */
+/* 已添加置灰态：它是状态标签，不是数值，保持小字号药丸形态 */
 .ytd-badge.added-badge {
   background-color: $color-border-light;
 }
 
 .ytd-badge.added-badge .ytd-text {
   color: $color-text-tertiary;
+  font-size: 22rpx;
+  font-weight: $font-weight-medium;
 }
 
 /* ==================== 资产卡片样式 ==================== */
@@ -1115,10 +1195,7 @@ async function fetchPortfolio() {
 .position-list {
   display: flex;
   flex-direction: column;
-  /* 小程序适配：gap 替换为 margin */
-  .position-item + .position-item {
-    margin-top: $spacing-md;
-  }
+  @include stack('.position-item');
 }
 
 /* ==================== 空状态样式 ==================== */

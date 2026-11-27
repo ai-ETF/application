@@ -7,6 +7,8 @@
  * 二者通过 store 内的适配函数转换。
  */
 
+import type { TradeCapability } from '@/types/tradeCapability';
+
 // ==================== 通用外壳 ====================
 
 /**
@@ -30,7 +32,50 @@ interface ListResponse<T> {
 // ==================== 行情 ====================
 
 /**
- * 实时行情（/api/market/spot/:code 返回的 data）
+ * 分时点（/api/market/intraday/:code 返回的 items 元素）
+ */
+interface IntradayPointRaw {
+  /** 分钟时间，如 "09:31" */
+  time: string;
+  /** 该分钟价格 */
+  price: number;
+  /** 均价 */
+  avg_price?: number | null;
+  /** 该分钟成交量 */
+  volume?: number | null;
+  /** 该分钟成交额 */
+  amount?: number | null;
+  /** 相对昨收的涨跌幅（百分比） */
+  change_pct?: number | null;
+}
+
+/**
+ * 分时行情（/api/market/intraday/:code）
+ * @description 摘要字段由分时点自身汇总；取不到当日分钟线时返回 200 + `items: []` 与全 0 摘要，
+ * 调用方必须用 `current > 0` 判断是否为有效行情（见后端文档 03-行情.md）。
+ */
+interface IntradayResponseRaw {
+  code: string;
+  name?: string | null;
+  /** 数据日期，如 "2026-11-02" */
+  date: string;
+  prev_close: number;
+  open: number;
+  current: number;
+  high: number;
+  low: number;
+  /** 涨跌幅（百分比） */
+  change_pct: number;
+  total_volume: number;
+  total_amount: number;
+  data_source: string;
+  items: IntradayPointRaw[];
+}
+
+/**
+ * 实时行情快照
+ * @deprecated 后端已下线 `/api/market/spot/*`，行情改用 `IntradayResponseRaw`。
+ * 该结构与 `EtfDetailRaw.realtime` 一并仅用于兼容旧数据结构（mock / 自选适配），新代码不要使用。
  */
 interface SpotQuoteRaw {
   /** 基金代码，如 "512890" */
@@ -98,6 +143,7 @@ interface EtfDetailRaw {
   redemption_fee?: string | null;
   benchmark?: string | null;
   tracking_target?: string | null;
+  /** @deprecated 后端已不再返回该字段，行情请改用 `/api/market/intraday/:code` */
   realtime?: SpotQuoteRaw | null;
   nav_history?: NavHistoryRaw[] | null;
   source?: string;
@@ -144,11 +190,11 @@ interface SearchResultRaw {
   code: string;
   /** 基金名称 */
   name: string;
-  /** 最新价 */
+  /** @deprecated 后端 /market/search 已改为下发 nav，不再返回 price */
   price?: number;
-  /** 涨跌幅（百分比） */
+  /** @deprecated 搜索接口不返回涨跌幅（WatchlistItem / SearchItem 均无此字段） */
   change_pct?: number;
-  /** 涨跌额 */
+  /** @deprecated 同上 */
   change?: number;
   /** 基金类型 */
   fund_type?: string | null;
@@ -158,8 +204,16 @@ interface SearchResultRaw {
   management_fee?: number | null;
   /** 跟踪标的 */
   tracking_target?: string | null;
-  /** 前端根据已核实交易能力标记；后端行情搜索本身不会返回该字段。 */
-  tradeable?: boolean;
+  /**
+   * 申购准入字段（2026-11 起由 /market/search 下发）。
+   * 老版本后端不返回这三个字段时，`subscribe_status` 为 undefined，
+   * 前端据此判定「未核实」，不能当成 supported。
+   */
+  subscribe_status?: string | null;
+  min_purchase_amount?: number | null;
+  max_purchase_amount?: number | null;
+  /** 由上面三个字段映射的交易能力；字段缺失时保持 undefined。 */
+  capability?: TradeCapability;
   /** 场外基金回退详情中的最新净值。 */
   nav?: number | null;
   /** 场外基金回退详情中的净值日期。 */
@@ -172,7 +226,13 @@ interface SearchResultRaw {
 
 /**
  * 自选项（/api/watchlist/list 返回的 items 元素）
- * @description include_quote=true 时 price/change_pct/change 才有值，否则为 null
+ *
+ * 后端 2026-11 起把行情字段统一为「最新净值」：
+ *   nav / nav_date ← 取代旧的 price / change_pct / change
+ * 自选列表**不返回涨跌幅**（只有单日净值，没有前一日可比），
+ * 需要涨跌幅只能另外查行情（场内 intraday/kline、场外 nav_history.daily_growth）。
+ *
+ * @see https://ai-etf.xyz/openapi.json → components.schemas.WatchlistItem
  */
 interface WatchlistItemRaw {
   /** 自选记录 ID */
@@ -181,18 +241,24 @@ interface WatchlistItemRaw {
   user_id: string;
   /** 基金代码 */
   fund_code: string;
-  /** 基金名称 */
-  fund_name: string;
+  /** 基金名称（后端可能为 null，需回退到代码） */
+  fund_name: string | null;
   /** 排序序号 */
   sort_order: number;
   /** 创建时间 */
   created_at: string;
-  /** 最新价（include_quote=true 时有值） */
+  /** 最新净值（include_quote=true 时才有值） */
+  nav?: number | null;
+  /** 最新净值所属日期，如 "2026-11-03" */
+  nav_date?: string | null;
+  /** @deprecated 后端已不再返回，仅为兼容旧缓存/旧后端保留 */
   price?: number | null;
-  /** 涨跌幅（include_quote=true 时有值） */
+  /** @deprecated 后端已不再返回。涨跌幅不会出现在自选列表里。 */
   change_pct?: number | null;
-  /** 涨跌额（include_quote=true 时有值） */
+  /** @deprecated 同上 */
   change?: number | null;
+  /** 后端若后续在自选列表补发日涨跌幅，前端会自动识别并使用。 */
+  daily_growth?: number | null;
 }
 
 /**
@@ -322,6 +388,8 @@ interface RiskProfileResult {
 export {
   type ApiResult,
   type ListResponse,
+  type IntradayPointRaw,
+  type IntradayResponseRaw,
   type SpotQuoteRaw,
   type EtfDetailRaw,
   type NavHistoryRaw,

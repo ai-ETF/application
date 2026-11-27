@@ -1,13 +1,23 @@
 import type { AuthSession, AuthUser } from '@/types/auth';
+import {
+  clearSession,
+  getCurrentUserId as getSessionUserId,
+  getSession,
+  getUserScopedStorageKey as getScopedKey,
+  hasSession,
+  noteSessionEnd,
+  saveSession,
+} from '@/utils/session';
 
+/**
+ * 认证相关的账号工具与兼容层。
+ *
+ * 说明：token 的存取已经收敛到 `@/utils/session`（唯一读写入口）。
+ * 本文件只保留「账号 → 邮箱映射」等纯工具函数，以及供旧调用方使用的兼容导出。
+ */
+
+/** @deprecated 会话时长由后端 expires_in 决定，前端不再有硬性上限。 */
 export const AUTH_SESSION_TTL_MS = 60 * 60 * 1000;
-
-export const AUTH_STORAGE_KEYS = {
-  token: 'auth_token',
-  user: 'auth_user',
-  loginTime: 'auth_login_time',
-  expireTime: 'auth_expire_time',
-} as const;
 
 const USERNAME_PATTERN = /^[A-Za-z0-9_-]{3,32}$/;
 
@@ -16,15 +26,6 @@ const USERNAME_PATTERN = /^[A-Za-z0-9_-]{3,32}$/;
  *
  * 背景：后端（FastAPI + Supabase Auth）只认 email，前端把用户名拼成
  * `<用户名>@<该域名>` 再提交。因此这个域名必须是 Supabase 能接受的真实域名。
- *
- * 之前用的 `users.ai-etf.xyz` 在 DNS 里是 NXDOMAIN（该子域根本不存在），
- * 被 Supabase 的邮箱校验器拒绝，注册直接 400：
- *   email_address_invalid: Email address "lpqst@users.ai-etf.xyz" is invalid
- *
- * TODO(待验证): 这里临时改用已有 A 记录、但没有 MX 记录的 ai-etf.xyz，
- * 用于判定 Supabase 是否强制要求域名具备 MX 记录：
- *   - 若注册成功 → 只要求域名可解析，给 users.ai-etf.xyz 补一条 A 记录即可换回隔离域名
- *   - 若仍报 email_address_invalid → 必须为该域名配置 MX 记录
  */
 const INTERNAL_ACCOUNT_DOMAIN = 'ai-etf.xyz';
 
@@ -88,101 +89,55 @@ export function accountDisplayName(account: string): string {
 
 /**
  * 保存登录会话。
- * 前端有效期固定不超过一小时，同时不允许超过 JWT 自身的后端过期时间。
+ * @deprecated 新代码请直接使用 `@/utils/session` 的 `saveSession`。
  */
-export function saveAuthSession(token: string, user: AuthUser, expiresIn?: number | null): AuthSession {
-  const loginTime = Date.now();
-  const payload = parseJwtPayload(token);
-  const jwtExpireTime = payload?.exp ? payload.exp * 1000 : Number.POSITIVE_INFINITY;
-  const serverTtl = expiresIn && expiresIn > 0 ? expiresIn * 1000 : AUTH_SESSION_TTL_MS;
-  const expireTime = Math.min(loginTime + AUTH_SESSION_TTL_MS, loginTime + serverTtl, jwtExpireTime);
-  const session = { token, user, loginTime, expireTime };
-
-  uni.setStorageSync(AUTH_STORAGE_KEYS.token, token);
-  uni.setStorageSync(AUTH_STORAGE_KEYS.user, JSON.stringify(user));
-  uni.setStorageSync(AUTH_STORAGE_KEYS.loginTime, loginTime);
-  uni.setStorageSync(AUTH_STORAGE_KEYS.expireTime, expireTime);
-  console.log('[Auth] 登录态已保存，到期时间:', new Date(expireTime).toISOString());
-  return session;
+export function saveAuthSession(
+  token: string,
+  user: AuthUser,
+  expiresIn?: number | null,
+  refreshToken?: string | null,
+): AuthSession {
+  return saveSession({ accessToken: token, refreshToken, expiresIn, user });
 }
 
-/** 兼容读取旧登录态，并以 JWT iat/exp 补齐一小时本地期限。 */
+/** 读取会话。无会话或数据损坏返回 null。 */
 export function getAuthSession(): AuthSession | null {
-  const token = String(uni.getStorageSync(AUTH_STORAGE_KEYS.token) || '');
-  const rawUser = uni.getStorageSync(AUTH_STORAGE_KEYS.user);
-  if (!token || !rawUser) return null;
-
-  try {
-    const parsedUser = (typeof rawUser === 'string' ? JSON.parse(rawUser) : rawUser) as AuthUser & {
-      user_metadata?: { nickname?: string };
-    };
-    if (!parsedUser?.id) return null;
-
-    // 旧版本只保存 id/email/user_metadata，在不要求重新登录的前提下迁移展示字段。
-    const fallbackName = parsedUser.user_metadata?.nickname
-      || parsedUser.email?.split('@')[0]
-      || parsedUser.id.slice(0, 8);
-    const user: AuthUser = {
-      id: parsedUser.id,
-      username: parsedUser.username || fallbackName,
-      displayName: parsedUser.displayName || fallbackName,
-      ...(parsedUser.email ? { email: parsedUser.email } : {}),
-    };
-
-    const payload = parseJwtPayload(token);
-    if (!payload?.exp) return null;
-
-    let loginTime = Number(uni.getStorageSync(AUTH_STORAGE_KEYS.loginTime));
-    let expireTime = Number(uni.getStorageSync(AUTH_STORAGE_KEYS.expireTime));
-    if (!loginTime || !expireTime) {
-      // 旧版本没有本地时间字段，依据签发时间迁移，仍严格限制为一小时。
-      loginTime = payload.iat ? payload.iat * 1000 : payload.exp * 1000 - AUTH_SESSION_TTL_MS;
-      expireTime = Math.min(loginTime + AUTH_SESSION_TTL_MS, payload.exp * 1000);
-      uni.setStorageSync(AUTH_STORAGE_KEYS.loginTime, loginTime);
-      uni.setStorageSync(AUTH_STORAGE_KEYS.expireTime, expireTime);
-    }
-
-    return { token, user, loginTime, expireTime };
-  } catch (error) {
-    console.warn('[Auth] 本地用户信息解析失败:', error);
-    return null;
-  }
+  return getSession();
 }
 
-export function isAuthSessionValid(session = getAuthSession()): session is AuthSession {
-  if (!session) return false;
-  const now = Date.now();
-  const payload = parseJwtPayload(session.token);
-  return Boolean(
-    payload?.exp
-    && payload.exp * 1000 > now
-    && session.expireTime > now
-    && session.expireTime <= session.loginTime + AUTH_SESSION_TTL_MS
-  );
+/**
+ * 是否仍是登录态。
+ * @deprecated 语义已放宽为「有会话即可用」——access_token 过期但 refresh_token 仍在时仍算登录。
+ *             新代码请使用 `@/utils/session` 的 `hasSession`。
+ */
+export function isAuthSessionValid(session?: AuthSession | null): boolean {
+  if (session) return Boolean(session.token);
+  return hasSession();
 }
 
-/** 清理所有认证键与旧版本认证键，不删除任何服务端个人数据。 */
+/** 清理所有认证键，不删除任何服务端个人数据。 */
 export function clearAuthSession() {
-  Object.values(AUTH_STORAGE_KEYS).forEach((key) => uni.removeStorageSync(key));
-  uni.removeStorageSync('token');
-  uni.removeStorageSync('userInfo');
-  console.log('[Auth] 本地登录态已清除');
+  clearSession();
 }
 
 export function getCurrentUserId(): string {
-  const session = getAuthSession();
-  return isAuthSessionValid(session) ? session.user.id : '';
+  return getSessionUserId();
 }
 
-export function getUserScopedStorageKey(key: string, userId = getCurrentUserId()): string {
-  return userId ? `${key}:${userId}` : `${key}:anonymous`;
+export function getUserScopedStorageKey(key: string, userId?: string): string {
+  return getScopedKey(key, userId);
 }
 
 let redirecting = false;
 
-/** 统一处理本地过期与后端 401。 */
+/**
+ * 统一处理会话失效：清本地 → 提示 → 回登录页。
+ * 只在「续期也救不回来」时调用，不要在普通 401 上直接调用。
+ */
 export function expireAuthAndRedirect(message = '登录状态已过期，请重新登录') {
-  clearAuthSession();
+  // 先留证据再清会话：诊断键不在清理范围内，登出后仍能在 Storage 里看到原因。
+  noteSessionEnd(message);
+  clearSession();
   if (redirecting) return;
   redirecting = true;
   uni.showToast({ title: message, icon: 'none', duration: 1800 });

@@ -5,17 +5,15 @@
  * 识别用户输入的行情/费率/榜单查询意图，
  * 调用后端 API 获取数据，返回格式化的文字结果。
  *
- * 对接后端接口：
- * - /api/market/spot/name/{name}  → 按名称查行情
- * - /api/market/spot/{code}       → 按代码查行情
- * - /api/market/detail/name/{name}→ 按名称查详情（含费率）
- * - /api/market/detail/{code}     → 按代码查详情（含费率）
- * - /api/market/ranking           → 涨幅榜
+ * 对接后端接口（后端已于 2026-10-26 下线 /spot/* 与 /ranking）：
+ * - /api/market/intraday/name/{name}  → 按名称查分时行情
+ * - /api/market/intraday/{code}       → 按代码查分时行情
+ * - /api/market/detail/name/{name}    → 按名称查详情（含费率）
+ * - /api/market/detail/{code}         → 按代码查详情（含费率）
  */
 
 import { request } from '@/utils/request';
 import { API_BASE } from '@/config';
-import { formatDateTime } from '@/utils/format';
 
 // ==================== 关键词规则 ====================
 
@@ -39,22 +37,22 @@ const FUND_CODE_REGEX = /\b([56][0-9]{5}|0[0-9]{5}|1[0-9]{5})\b/;
 // ==================== API 调用 ====================
 
 /**
- * 按名称查行情
+ * 按名称查分时行情
  */
-async function getSpotByName(name: string) {
+async function getIntradayByName(name: string) {
   const res = await request<any>({
-    url: `${API_BASE}/api/market/spot/name/${encodeURIComponent(name)}`,
+    url: `${API_BASE}/api/market/intraday/name/${encodeURIComponent(name)}`,
     method: 'GET',
   });
   return res.data;
 }
 
 /**
- * 按代码查行情
+ * 按代码查分时行情
  */
-async function getSpotByCode(code: string) {
+async function getIntradayByCode(code: string) {
   const res = await request<any>({
-    url: `${API_BASE}/api/market/spot/${code}`,
+    url: `${API_BASE}/api/market/intraday/${code}`,
     method: 'GET',
   });
   return res.data;
@@ -72,11 +70,11 @@ async function getFundDetail(code: string) {
 }
 
 /**
- * 查涨幅榜
+ * 按名称查基金详情（含费率）
  */
-async function getRanking(limit = 15) {
+async function getFundDetailByName(name: string) {
   const res = await request<any>({
-    url: `${API_BASE}/api/market/ranking?limit=${limit}`,
+    url: `${API_BASE}/api/market/detail/name/${encodeURIComponent(name)}`,
     method: 'GET',
   });
   return res.data;
@@ -148,77 +146,55 @@ function extractEtfName(text: string): string | null {
 // ==================== 格式化输出 ====================
 
 /**
- * 格式化行情数据为可读文字
+ * 格式化分时行情为可读文字
+ * @description /api/market/intraday 返回扁平对象；无当日分钟线时为全 0 摘要，需判空。
  */
-function formatQuoteResponse(data: any): string {
-  const d = data.data;
-  if (!d) return '未找到该ETF的行情数据。';
+function formatQuoteResponse(d: any): string {
+  if (!d || !d.code) return '未找到该基金的行情数据。';
 
-  const sign = d.change >= 0 ? '+' : '';
-  const dir = d.change_pct >= 0 ? '📈' : '📉';
-  const time = formatDateTime(d.update_time, '--');
-
-  let text = `【${d.name}（${d.code}）】${dir}\n\n`;
-  text += `最新价：${d.price.toFixed(3)}\n`;
-  text += `涨跌幅：${sign}${d.change_pct.toFixed(2)}%\n`;
-  text += `涨跌额：${sign}${d.change.toFixed(3)}\n\n`;
-
-  text += `━━━ 行情数据 ━━━\n`;
-  text += `今开：${d.open?.toFixed(3) ?? '--'}    最高：${d.high?.toFixed(3) ?? '--'}\n`;
-  text += `最低：${d.low?.toFixed(3) ?? '--'}    昨收：${d.prev_close?.toFixed(3) ?? '--'}\n`;
-  text += `成交额：${formatAmount(d.amount)}      成交量：${formatVolume(d.volume)}\n`;
-  text += `换手率：${d.turnover_rate?.toFixed(2) ?? '--'}%      振幅：${d.amplitude?.toFixed(2) ?? '--'}%\n\n`;
-
-  if (d.main_inflow != null) {
-    const inflowSign = d.main_inflow >= 0 ? '+' : '';
-    text += `主力净流入：${inflowSign}${formatAmount(d.main_inflow)}`;
-    if (d.main_inflow_pct != null) {
-      text += `（${inflowSign}${d.main_inflow_pct.toFixed(2)}%）`;
-    }
-    text += '\n';
+  const current = Number(d.current);
+  if (!Number.isFinite(current) || current <= 0) {
+    return `【${d.name || d.code}】暂无当日分时行情（非交易日或上游暂无数据）。`;
   }
 
-  text += `\n⏱ 更新时间：${time}`;
+  const prevClose = Number(d.prev_close);
+  const change = Number.isFinite(prevClose) && prevClose > 0 ? current - prevClose : null;
+  const changePct = Number.isFinite(Number(d.change_pct)) ? Number(d.change_pct) : null;
+  const sign = (changePct ?? 0) >= 0 ? '+' : '';
+  const dir = (changePct ?? 0) >= 0 ? '📈' : '📉';
+  const fixed = (value: any) => (Number.isFinite(Number(value)) ? Number(value).toFixed(3) : '--');
+
+  let text = `【${d.name || d.code}（${d.code}）】${dir}\n\n`;
+  text += `最新价：${current.toFixed(3)}\n`;
+  if (changePct != null) text += `涨跌幅：${sign}${changePct.toFixed(2)}%\n`;
+  if (change != null) text += `涨跌额：${sign}${change.toFixed(3)}\n`;
+
+  text += `\n━━━ 行情数据 ━━━\n`;
+  text += `今开：${fixed(d.open)}    最高：${fixed(d.high)}\n`;
+  text += `最低：${fixed(d.low)}    昨收：${fixed(d.prev_close)}\n`;
+  text += `成交额：${formatAmount(d.total_amount)}      成交量：${formatVolume(d.total_volume)}\n`;
+
+  text += `\n⏱ 数据日期：${d.date || '--'}`;
   return text;
 }
 
 /**
  * 格式化费率数据
  */
-function formatFeeResponse(spotData: any, detailData: any): string {
-  const d = spotData.data;
-  if (!d) return '未找到该基金的信息。';
+function formatFeeResponse(detailData: any): string {
+  if (!detailData) return '未找到该基金的信息。';
 
-  let text = `【${d.name}（${d.code}）】费率信息\n\n`;
+  const name = detailData.short_name || detailData.full_name || detailData.code;
+  let text = `【${name}（${detailData.code}）】费率信息\n\n`;
 
-  if (detailData) {
-    if (detailData.management_fee) text += `管理费：${detailData.management_fee}\n`;
-    if (detailData.custody_fee) text += `托管费：${detailData.custody_fee}\n`;
-    if (detailData.subscription_fee) text += `申购费：${detailData.subscription_fee}\n`;
-    if (detailData.redemption_fee) text += `赎回费：${detailData.redemption_fee}\n`;
-    if (detailData.manager_company) text += `\n基金公司：${detailData.manager_company}\n`;
-    if (detailData.fund_manager) text += `基金经理：${detailData.fund_manager}\n`;
-    if (detailData.net_asset_scale) text += `基金规模：${detailData.net_asset_scale}\n`;
-    if (detailData.tracking_target) text += `跟踪标的：${detailData.tracking_target}\n`;
-  }
-
-  return text;
-}
-
-/**
- * 格式化涨幅榜
- */
-function formatRankingResponse(data: any): string {
-  const items = data.items || [];
-  if (items.length === 0) return '暂无涨幅榜数据。';
-
-  let text = `📊 ETF涨幅榜 TOP${items.length}\n\n`;
-
-  items.forEach((item: any, index: number) => {
-    const sign = item.change_pct >= 0 ? '+' : '';
-    text += `${index + 1}. ${item.name}（${item.code}）\n`;
-    text += `   最新价 ${item.price.toFixed(3)}  |  ${sign}${item.change_pct.toFixed(2)}%\n`;
-  });
+  if (detailData.management_fee) text += `管理费：${detailData.management_fee}\n`;
+  if (detailData.custody_fee) text += `托管费：${detailData.custody_fee}\n`;
+  if (detailData.subscription_fee) text += `申购费：${detailData.subscription_fee}\n`;
+  if (detailData.redemption_fee) text += `赎回费：${detailData.redemption_fee}\n`;
+  if (detailData.manager_company) text += `\n基金公司：${detailData.manager_company}\n`;
+  if (detailData.fund_manager) text += `基金经理：${detailData.fund_manager}\n`;
+  if (detailData.net_asset_scale) text += `基金规模：${detailData.net_asset_scale}\n`;
+  if (detailData.tracking_target) text += `跟踪标的：${detailData.tracking_target}\n`;
 
   return text;
 }
@@ -262,30 +238,22 @@ export async function askQuestion(question: string): Promise<string> {
     if (intent.type === 'quote') {
       const isCode = /^\d{6}$/.test(intent.keyword);
       const data = isCode
-        ? await getSpotByCode(intent.keyword)
-        : await getSpotByName(intent.keyword);
+        ? await getIntradayByCode(intent.keyword)
+        : await getIntradayByName(intent.keyword);
       return formatQuoteResponse(data);
     }
 
     if (intent.type === 'fee') {
-      // 先查行情获取代码，再查详情
       const isCode = /^\d{6}$/.test(intent.keyword);
-      let spotData, code;
-      if (isCode) {
-        code = intent.keyword;
-        spotData = await getSpotByCode(code);
-      } else {
-        spotData = await getSpotByName(intent.keyword);
-        code = spotData?.data?.code;
-      }
-      if (!code) return '未找到该基金的信息。';
-      const detailData = await getFundDetail(code);
-      return formatFeeResponse(spotData, detailData);
+      const detailData = isCode
+        ? await getFundDetail(intent.keyword)
+        : await getFundDetailByName(intent.keyword);
+      return formatFeeResponse(detailData);
     }
 
     if (intent.type === 'ranking') {
-      const data = await getRanking(15);
-      return formatRankingResponse(data);
+      // 后端已下线 /api/market/ranking，不再伪造榜单数据。
+      return '涨幅榜接口已下线，当前版本暂不支持榜单查询。';
     }
   } catch (e: any) {
     console.error('[MarketQuery] 查询失败:', e);

@@ -39,14 +39,18 @@ interface WatchlistItem {
   etfCode: string;
   /** 所属市场标签，如 "沪"(上海) / "深"(深圳) */
   market: string;
-  /** 最新价格 */
+  /** 最新价格（后端给的是最新净值 nav，缺失时为 0） */
   latestPrice: number;
   /** 最新涨跌幅（百分比），如 12.45 表示 +12.45% */
   changePercent: number;
   /** 年初至今涨跌幅（百分比） */
   ytdChange: number;
-  /** 是否由后端返回了实时行情；false 时页面必须显示 --。 */
+  /** 是否拿到了价格；false 时页面必须显示 --。 */
   hasQuote?: boolean;
+  /** 是否拿到了涨跌幅；false 时页面显示 --，不能当成 0% 渲染。 */
+  hasChange?: boolean;
+  /** 净值所属日期，如 "2026-11-03"；用于向用户说明数据口径。 */
+  navDate?: string | null;
   /** 迷你走势图 URL（可选） */
   miniChartUrl?: string;
 }

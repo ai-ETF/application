@@ -5,7 +5,17 @@
 <script setup lang="ts">
 import { onHide, onLaunch, onShow } from '@dcloudio/uni-app';
 import { useAuthStore } from '@/stores/auth';
-import { clearAuthSession, isAuthSessionValid } from '@/utils/auth';
+import {
+  clearSession,
+  getSession,
+  hasSession,
+  noteSessionEnd,
+  renewSessionSilently,
+  startSessionKeepAlive,
+} from '@/utils/session';
+// 全局样式分层入口：reset → 语义组件(.app-*) → 工具类(.u-*)
+import './styles/global.scss';
+// 内容层样式：rich-text / markdown 渲染，必须全局生效（不能用 scoped）
 import './styles/index.scss';
 
 const WHITE_LIST = ['/pages/login/index', '/pages/register/index'];
@@ -39,9 +49,19 @@ function setupAuthGuard() {
 
   const guard = (fn: Function) => (options: { url: string; [key: string]: any }) => {
     const isWhite = WHITE_LIST.includes(normalizePath(options.url));
-    if (!isWhite && !isAuthSessionValid()) {
-      clearAuthSession();
-      console.log('[AuthGuard] 拦截未授权页面:', options.url);
+    // 只判断「有没有会话」，不判断 access_token 是否过期：
+    // 过期由请求层自动续期，不该在跳转这一刻把用户踢走。
+    if (!isWhite && !hasSession()) {
+      // 拦截时必须给出「为什么判定没有会话」，否则只能看到一个笼统的拦截日志。
+      const snapshot = getSession();
+      console.warn('[AuthGuard] 拦截未授权页面:', options.url, {
+        会话: snapshot ? '存在' : '不存在',
+        access: snapshot ? `${snapshot.token.slice(0, 12)}…` : '',
+        refreshToken: snapshot ? Boolean(snapshot.refreshToken) : false,
+        到期时间: snapshot ? new Date(snapshot.expireAt).toISOString() : '',
+      });
+      noteSessionEnd(`路由守卫拦截：${options.url}`);
+      clearSession();
       originals.reLaunch({ url: '/pages/login/index' });
       return;
     }
@@ -60,18 +80,25 @@ onLaunch(() => {
   const restored = useAuthStore().restoreSession();
   console.log('[App] 登录态恢复:', restored ? '有效' : '无效');
   if (!restored) redirectToLogin();
+  // 有会话就开始保活：不依赖「用户点了页面」才续期。
+  if (restored) startSessionKeepAlive();
   initialized = true;
 });
 
 onShow(() => {
   if (!initialized) return;
-  const valid = isAuthSessionValid();
+  const valid = hasSession();
   const path = currentPath();
   if (!valid) {
-    clearAuthSession();
+    noteSessionEnd('App.onShow：本地无会话');
+    clearSession();
     redirectToLogin();
     return;
   }
+
+  // 回到前台：立刻补一次续期（后台期间定时器可能被系统暂停），再确保保活还在跑。
+  startSessionKeepAlive();
+  void renewSessionSilently();
 
   // 有效登录态重新打开小程序时，不停留在登录或注册页。
   if (WHITE_LIST.includes(path)) {

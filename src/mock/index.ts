@@ -1,6 +1,6 @@
 /**
  * ============================================
- * Mock 数据路由（仅 USE_MOCK=true 时生效）
+ * Mock 数据路由（仅 isMockEnabled() 为真时生效）
  * ============================================
  * 按「请求方法 + 路径」匹配请求，返回本地假数据，
  * 使前端开发完全脱离后端，业务代码对 mock 无感知。
@@ -9,7 +9,7 @@
  * 命中路由则直接返回假数据，未命中则走真实网络请求。
  */
 
-import { USE_MOCK } from '@/config';
+import { isMockEnabled } from '@/config';
 import { marketRoutes } from './market';
 import { watchlistRoutes } from './watchlist';
 import { portfolioRoutes } from './portfolio';
@@ -26,9 +26,11 @@ export interface MockContext {
   body: any;
 }
 
-/** mock 路由定义 */
+/** mock 路由定义（PUT 用于会话重命名，与后端接口保持一致） */
+export type MockMethod = 'GET' | 'POST' | 'PUT' | 'DELETE';
+
 export interface MockRoute {
-  method: 'GET' | 'POST' | 'DELETE';
+  method: MockMethod;
   pattern: RegExp;
   handler: (ctx: MockContext) => unknown;
 }
@@ -62,7 +64,7 @@ function normalizeUrl(url: string): { path: string; query: Record<string, string
 
 /** 匹配 mock 路由，返回响应数据（即 uni.request 成功回调中的 res.data），未命中返回 null */
 export function matchMock(url: string, method = 'GET', body?: unknown): unknown | null {
-  if (!USE_MOCK) return null;
+  if (!isMockEnabled()) return null;
   const { path, query } = normalizeUrl(url);
   const upperMethod = method.toUpperCase();
 
@@ -78,6 +80,10 @@ export function matchMock(url: string, method = 'GET', body?: unknown): unknown 
     const match = path.match(route.pattern);
     if (match) return route.handler({ match, query, body });
   }
+
+  // mock 开着却没命中路由 = 这个请求会真的打到后端并大概率 401，
+  // 历史上正是这种「漏配端点」造成了「登录成功又被打回登录页」的假故障。
+  console.warn('[Mock] 未命中 mock 路由，将走真实网络请求:', upperMethod, path);
   return null;
 }
 
