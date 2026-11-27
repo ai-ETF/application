@@ -2,15 +2,13 @@
 <!--
   品牌 Logo 接入方案预览
   ------------------------------------------------------------
-  logo 以 base64 内联在 :root 的 --logo 变量里（占位符 %%LOGO%%），
-  生成命令（模板改动后重跑）：
-    node -e "const fs=require('fs');const b=fs.readFileSync('src/static/logo.png').toString('base64');const t=fs.readFileSync('scripts/logo-preview.template.html','utf8');fs.writeFileSync('assert/logo-preview.html',t.split('%%LOGO%%').join('data:image/png;base64,'+b))"
+  历史方案预览：应用内已移除 Logo，此文件仅作记录，不再重新生成。
 -->
 <html lang="zh-CN">
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
-<title>品牌 Logo 方案预览 · AI-ETF</title>
+<title>品牌 Logo 方案预览 · 见己</title>
 <style>
   :root {
     --logo: url("%%LOGO%%");
@@ -373,7 +371,7 @@
     <h1 class="page-title">品牌 Logo 接入方案预览</h1>
     <p class="page-sub">
       页面按小程序真机 1 倍尺寸还原（<code>750rpx = 375px</code>，即 <code>1rpx = 0.5px</code>），
-      颜色与圆角取自 <code>src/styles/variables.scss</code>，与 <code>BrandLogo</code> 组件的取值一致。
+      颜色与圆角取自 <code>src/styles/variables.scss</code>，为历史方案记录（<code>BrandLogo</code> 组件已随 Logo 一并从应用内移除）。
       小尺寸图标另附 2× 放大对照，便于判断真实辨识度。
     </p>
   </header>
@@ -382,7 +380,7 @@
   <section>
     <div class="sec-head">
       <span class="sec-no">A</span>
-      <span class="sec-title">BrandLogo 三种形态（已实现，可直接调用）</span>
+      <span class="sec-title">BrandLogo 三种形态（历史方案，已移除）</span>
       <span class="sec-hint">留白：plain 0 / tile 12.5% / round 18%</span>
     </div>
     <div class="sec-body">
@@ -474,19 +472,19 @@
                 <line x1="9" y1="5" x2="15" y2="5" />
               </svg>
             </div>
-            <div class="login-title">AI-ETF</div>
-            <div class="login-sub">智能投资助手</div>
+            <div class="login-title">见己</div>
+            <div class="login-sub">面向新手的ETF投资决策AI小程序</div>
           </div>
         </div>
 
         <div class="login-card">
-          <span class="login-tag tag-new">改后 · BrandLogo tile</span>
+          <span class="login-tag tag-new">历史方案 · BrandLogo tile</span>
           <div class="head">
             <div class="brand-logo brand-logo--tile" style="width:72px;height:72px;padding:9px;border-radius:17px;">
               <div class="brand-logo__img"></div>
             </div>
-            <div class="login-title">AI-ETF</div>
-            <div class="login-sub">智能投资助手</div>
+            <div class="login-title">见己</div>
+            <div class="login-sub">面向新手的ETF投资决策AI小程序</div>
           </div>
         </div>
       </div>
@@ -721,7 +719,7 @@
       </table>
 
       <div class="verdict">
-        建议走 <b>方案 B</b>：<code>ChatMessageBubble</code>、<code>ChatLoadingIndicator</code> 换成 <code>&lt;BrandLogo :size="72" variant="round" /&gt;</code>；<code>ChatTopBar</code> 改用 <code>&lt;BrandLogo :size="64" /&gt;</code>，保持圆角卡片形。觉得白底偏亮还有第三条路——<b>B 的缩小版</b>：头像从 <code>72rpx</code> 收到 <code>64rpx</code>，白底面积变小，亮度问题基本消失。
+        以上为历史方案：应用内已移除 Logo，登录页与聊天头像仅保留文字品牌名「见己」，不再使用 <code>BrandLogo</code>。
       </div>
     </div>
   </section>

@@ -20,10 +20,8 @@
         </view>
       </view>
 
-      <!-- 品牌区：Logo + 文字 -->
+      <!-- 品牌区：文字 -->
       <view class="brand-area">
-        <!-- 品牌标识：白底圆角卡片 + logo（与右侧 80rpx 操作按钮同量级） -->
-        <BrandLogo :size="72" />
         <view class="brand-text-area">
           <view class="brand-title-row">
             <text class="brand-title">小E</text>
@@ -59,7 +57,6 @@
 
 <script setup lang="ts">
 import SvgIcon from '@/components/common/SvgIcon.vue';
-import BrandLogo from '@/components/common/BrandLogo.vue';
 import { useSystemInfo } from '@/composables/useSystemInfo';
 
 /** 状态栏高度，用于自定义导航栏的顶部 padding */
@@ -172,13 +169,12 @@ function handleCastClick() { emit('cast'); }
 .menu-icon-bar + .menu-icon-bar { margin-top: 7rpx; }
 
 /* ============================================
- * 品牌区域 — Logo + 小E文字
+ * 品牌区域 — 小E文字
  * ============================================ */
 .brand-area {
   display: flex;
   flex-direction: row;
   align-items: center;
-  .brand-text-area { margin-left: $spacing-sm; }
 }
 
 .brand-text-area {

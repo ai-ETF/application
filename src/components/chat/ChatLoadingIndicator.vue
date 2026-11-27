@@ -7,7 +7,6 @@
 
 <template>
   <view class="loading-wrapper">
-    <BrandLogo :size="72" variant="round" />
     <view class="loading-card">
       <view class="loading-dots">
         <view class="dot"></view>
@@ -20,8 +19,6 @@
 </template>
 
 <script setup lang="ts">
-import BrandLogo from '@/components/common/BrandLogo.vue';
-
 interface Props {
   text?: string;
 }
@@ -35,11 +32,6 @@ withDefaults(defineProps<Props>(), {
 .loading-wrapper {
   @include flex(row, flex-start, center);
   margin-bottom: $spacing-md;
-  .loading-card {
-    /* 小程序适配：gap 替换为 margin。
-       头像改由 BrandLogo 直接渲染，没有 .avatar 包裹层了，间距挂在卡片上 */
-    margin-left: $spacing-sm;
-  }
 }
 
 .loading-card {

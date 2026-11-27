@@ -10,9 +10,6 @@
     class="message-wrapper"
     :class="isUser ? 'message-wrapper--user' : 'message-wrapper--bot'"
   >
-    <!-- AI 头像（仅 AI 消息显示）：品牌 logo 白底圆 -->
-    <BrandLogo v-if="!isUser" :size="72" variant="round" />
-
     <view class="bubble-content">
       <view
         class="message-bubble"
@@ -33,7 +30,6 @@
 
 <script setup lang="ts">
 import { computed } from 'vue';
-import BrandLogo from '@/components/common/BrandLogo.vue';
 import { renderMarkdown } from '@/utils/markdown';
 import type { ChatMessage } from '@/types/models.d';
 
@@ -79,8 +75,6 @@ const formattedTime = computed(() => {
 .message-wrapper--bot {
   flex-direction: row;
 }
-
-/* AI 头像尺寸/底/圆角由 BrandLogo 组件统一提供，此处不再重复定义 */
 
 .bubble-content {
   @include flex(column, flex-start, stretch);

@@ -13,13 +13,10 @@
 <template>
   <view class="page-container" :style="{ minHeight: windowHeight + 'px', paddingTop: statusBarHeight + 'px' }">
     <view class="login-wrap">
-      <!-- LOGO 和标题 -->
+      <!-- 标题 -->
       <view class="header-section">
-        <view class="logo-slot">
-          <BrandLogo :size="144" />
-        </view>
-        <text class="app-title">AI-ETF</text>
-        <text class="app-subtitle">智能投资助手</text>
+        <text class="app-title">见己</text>
+        <text class="app-subtitle">面向新手的ETF投资决策AI小程序</text>
       </view>
 
       <!-- 表单区域 -->
@@ -98,7 +95,6 @@
 <script setup lang="ts">
 import { ref, computed } from 'vue';
 import SvgIcon from '@/components/common/SvgIcon.vue';
-import BrandLogo from '@/components/common/BrandLogo.vue';
 import { useAuth } from '@/composables/useAuth';
 import { useSystemInfo } from '@/composables/useSystemInfo';
 import { IS_DEV, MOCK_DEMO_ACCOUNT, isMockEnabled, setMockMode } from '@/config';
@@ -222,26 +218,17 @@ function handleGoRegister() {
 }
 
 /* ==================== 头部区域 ==================== */
-/* Logo ↔ 标题：20px (40rpx) */
 .header-section {
   display: flex;
   flex-direction: column;
   align-items: center;
   margin-bottom: 72rpx;  /* 标题 ↔ 邮箱输入框：36px (72rpx) */
 
-  .logo-slot + .app-title {
-    margin-top: 40rpx;  /* Logo ↔ AI-ETF：20px */
-  }
-
   .app-title + .app-subtitle {
     margin-top: 16rpx;
   }
 }
 
-/* logo 由 BrandLogo 自渲染（白底圆角卡片），这里只管定位 */
-.logo-slot {
-  @include flex-center;
-}
 .app-title {
   font-size: $font-size-3xl;
   font-weight: $font-weight-bold;

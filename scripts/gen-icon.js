@@ -3,7 +3,6 @@
  *
  * 输入：OneDrive 下的 logo 原图（白底、带留白）
  * 输出：
- *   src/static/logo.png        512×512 透明底，用于 App 内展示
  *   src/static/favicon.png      64×64  透明底，用于 H5 favicon
  *   assert/mp-icon-144.png     144×144 白底，用于微信公众平台「小程序头像」上传
  *   assert/mp-icon-512.png     512×512 白底，用于其他平台/应用商店
@@ -90,11 +89,10 @@ function square(img, size, bg, padRatio) {
   const cut = trim(await removeWhiteBg(src));
   console.log('去白底后内容', cut.bitmap.width, '×', cut.bitmap.height);
 
-  await square(cut, 256, 0x00000000, 0.06).writeAsync('src/static/logo.png');
   await square(cut, 64, 0x00000000, 0.06).writeAsync('src/static/favicon.png');
   await square(cut, 180, 0xfefefeff, 0.16).writeAsync('src/static/mp-icon-180.png');
   await square(cut, 144, 0xfefefeff, 0.16).writeAsync('assert/mp-icon-144.png');
   await square(cut, 512, 0xfefefeff, 0.16).writeAsync('assert/mp-icon-512.png');
 
-  console.log('完成：src/static/logo.png, src/static/favicon.png, src/static/mp-icon-180.png, assert/mp-icon-144.png, assert/mp-icon-512.png');
+  console.log('完成：src/static/favicon.png, src/static/mp-icon-180.png, assert/mp-icon-144.png, assert/mp-icon-512.png');
 })().catch((e) => { console.error('失败:', e); process.exit(1); });

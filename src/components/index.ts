@@ -12,7 +12,6 @@
 // 确实需要带交互的组件时再新建，并在此处补充导出。
 export { default as TabBar } from './common/TabBar.vue';
 export { default as SvgIcon } from './common/SvgIcon.vue';
-export { default as BrandLogo } from './common/BrandLogo.vue';
 
 // 业务组件
 export { default as EtfCard } from './business/EtfCard.vue';

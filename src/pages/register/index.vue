@@ -16,7 +16,7 @@
       <!-- 标题 -->
       <view class="header-section">
         <text class="page-title">创建账户</text>
-        <text class="page-subtitle">注册后即可使用 AI-ETF 智能投资助手</text>
+        <text class="page-subtitle">注册后即可使用 见己-面向新手的ETF投资决策AI小程序</text>
       </view>
 
       <!-- 表单区域 -->

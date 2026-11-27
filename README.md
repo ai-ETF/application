@@ -1,6 +1,6 @@
-# AI-ETF App
+# 见己
 
-AI-ETF 移动端应用，基于 uni-app + Vue 3 + TypeScript 开发。
+见己-面向新手的ETF投资决策AI小程序，基于 uni-app + Vue 3 + TypeScript 开发。
 
 ## 环境要求
 

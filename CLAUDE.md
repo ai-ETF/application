@@ -2,7 +2,7 @@
 
 ## 一、项目概览
 
-AI-ETF 是一个基于 uni-app + Vue 3 的跨平台投资辅助应用。
+见己（面向新手的ETF投资决策AI小程序）是一个基于 uni-app + Vue 3 的跨平台投资辅助应用。
 
 ### 技术栈
 
@@ -104,7 +104,7 @@ src/
 
 - **必须使用 SVG 图标**，通过 `SvgIcon` 组件引入
 - **禁止使用任何表情包/emoji** 作为图标替代
-- **品牌logo**：界面内统一用 `BrandLogo` 组件（`variant` 可选 `tile` / `round` / `plain`），不要直接写 `image` 标签引 `/static/logo.png`
+- **品牌标识**：应用内不展示 Logo，仅保留文字品牌名「见己」
 - **小程序头像**：`assert/mp-icon-144.png`（白底 144×144，上传到微信公众平台「设置-基本设置-小程序头像」，代码无法配置）
 - 图标/头像素材改动后执行 `node scripts/gen-icon.js` 重新生成各尺寸
 - SVG 图标放在 `src/static/icons/` 目录下
