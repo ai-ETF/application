@@ -1,0 +1,731 @@
+<!DOCTYPE html>
+<!--
+  品牌 Logo 接入方案预览
+  ------------------------------------------------------------
+  logo 以 base64 内联在 :root 的 --logo 变量里（占位符 %%LOGO%%），
+  生成命令（模板改动后重跑）：
+    node -e "const fs=require('fs');const b=fs.readFileSync('src/static/logo.png').toString('base64');const t=fs.readFileSync('scripts/logo-preview.template.html','utf8');fs.writeFileSync('assert/logo-preview.html',t.split('%%LOGO%%').join('data:image/png;base64,'+b))"
+-->
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>品牌 Logo 方案预览 · AI-ETF</title>
+<style>
+  :root {
+    --logo: url("%%LOGO%%");
+    --bg: #F9F6F0;
+    --card: #FFFFFF;
+    --text: #2D1E16;
+    --text-2: #78716C;
+    --text-3: #A8A29E;
+    --brand: #B45309;
+    --brand-hover: #92400E;
+    --border: #E0D8CE;
+    --shadow-base: 0 4px 6px -1px rgba(45, 30, 22, .10), 0 2px 4px -2px rgba(45, 30, 22, .05);
+  }
+
+  * { box-sizing: border-box; }
+
+  body {
+    margin: 0;
+    padding: 40px 24px 72px;
+    background: var(--bg);
+    color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", "Segoe UI", sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  .page { max-width: 920px; margin: 0 auto; }
+
+  /* ---------- 页头 ---------- */
+  .page-head { margin-bottom: 32px; }
+  .page-title {
+    margin: 0 0 8px;
+    font-size: 26px;
+    font-weight: 700;
+    letter-spacing: .5px;
+  }
+  .page-sub {
+    margin: 0;
+    font-size: 13px;
+    line-height: 1.7;
+    color: var(--text-2);
+  }
+  .page-sub code,
+  .verdict code {
+    padding: 1px 5px;
+    background: rgba(45, 30, 22, .06);
+    border-radius: 4px;
+    font-size: 12px;
+    font-family: ui-monospace, "SF Mono", Consolas, monospace;
+  }
+
+  /* ---------- 区块 ---------- */
+  section {
+    margin-bottom: 40px;
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    box-shadow: var(--shadow-base);
+    overflow: hidden;
+  }
+  .sec-head {
+    display: flex;
+    align-items: baseline;
+    gap: 10px;
+    padding: 18px 24px;
+    border-bottom: 1px solid var(--border);
+  }
+  .sec-no {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 22px; height: 22px;
+    flex-shrink: 0;
+    background: var(--brand);
+    border-radius: 7px;
+    color: #fff;
+    font-size: 12px;
+    font-weight: 700;
+  }
+  .sec-title { font-size: 15px; font-weight: 700; }
+  .sec-hint { margin-left: auto; font-size: 12px; color: var(--text-3); }
+  .sec-body { padding: 24px; }
+
+  /* ---------- 通用：logo 渲染（模拟 BrandLogo 组件） ---------- */
+  .brand-logo {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    box-sizing: border-box;
+  }
+  .brand-logo__img {
+    width: 100%;
+    height: 100%;
+    background-image: var(--logo);
+    background-repeat: no-repeat;
+    background-position: center;
+    background-size: contain;
+  }
+  .brand-logo--tile {
+    background: var(--card);
+    border: 1px solid var(--border);
+    box-shadow: var(--shadow-base);
+  }
+  .brand-logo--round {
+    background: var(--card);
+    border-radius: 50%;
+    box-shadow: var(--shadow-base);
+  }
+  .brand-logo--plain { background: transparent; }
+
+  /* ---------- A. 组件形态 ---------- */
+  .variant-row {
+    display: flex;
+    align-items: flex-end;
+    gap: 40px;
+    padding: 20px 0;
+    border-bottom: 1px dashed var(--border);
+  }
+  .variant-row:last-child { border-bottom: 0; padding-bottom: 0; }
+  .variant-row:first-child { padding-top: 0; }
+  .variant-label {
+    width: 132px;
+    flex-shrink: 0;
+    align-self: center;
+    font-size: 13px;
+    font-weight: 600;
+  }
+  .variant-label em {
+    display: block;
+    margin-top: 4px;
+    font-size: 11px;
+    font-weight: 400;
+    font-style: normal;
+    color: var(--text-3);
+  }
+  .variant-items { display: flex; align-items: flex-end; gap: 28px; }
+  .item { text-align: center; }
+  .item span {
+    display: block;
+    margin-top: 8px;
+    font-size: 11px;
+    color: var(--text-3);
+    font-family: ui-monospace, Consolas, monospace;
+  }
+
+  /* ---------- B. 登录页 ---------- */
+  .login-compare { display: flex; gap: 24px; flex-wrap: wrap; }
+  .login-card {
+    flex: 1 1 260px;
+    padding: 32px 20px 26px;
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    text-align: center;
+  }
+  .login-card .head { display: flex; flex-direction: column; align-items: center; }
+  .login-title {
+    margin-top: 20px;
+    font-size: 22px;
+    font-weight: 700;
+    letter-spacing: 1px;
+  }
+  .login-sub { margin-top: 8px; font-size: 13px; color: var(--text-3); }
+  .login-tag {
+    display: inline-block;
+    margin-bottom: 18px;
+    padding: 3px 10px;
+    border-radius: 20px;
+    font-size: 11px;
+    font-weight: 600;
+  }
+  .tag-old { background: rgba(120, 113, 108, .12); color: var(--text-2); }
+  .tag-new { background: rgba(180, 83, 9, .12); color: var(--brand); }
+
+  /* 旧版 logo 容器：琥珀渐变方块 + 白色 bot */
+  .logo-old {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 72px;
+    height: 72px;
+    background: linear-gradient(135deg, var(--brand), var(--brand-hover));
+    border-radius: 14px;
+    box-shadow: 0 4px 12px rgba(180, 83, 9, .3);
+  }
+  .logo-old svg { width: 28px; height: 28px; }
+
+  /* ---------- C. 聊天头像 ---------- */
+  .chat-grid {
+    display: flex;
+    gap: 20px;
+    flex-wrap: wrap;
+  }
+  .chat-col {
+    flex: 1 1 240px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+  .chat-col-head { display: flex; align-items: center; gap: 8px; }
+  .chip {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 20px; height: 20px;
+    border-radius: 50%;
+    background: var(--text);
+    color: #fff;
+    font-size: 11px;
+    font-weight: 700;
+  }
+  .chat-col-title { font-size: 13px; font-weight: 700; }
+  .chat-col-note { font-size: 11.5px; line-height: 1.6; color: var(--text-2); min-height: 38px; }
+
+  /* 手机 mock：375px 逻辑宽下 1rpx = 0.5px */
+  .phone {
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 10px;
+    overflow: hidden;
+  }
+  .topbar {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 10px;
+    background: var(--card);
+    border-radius: 10px;
+    margin-bottom: 12px;
+  }
+  .brand-icon-wrap {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 32px; height: 32px;
+    flex-shrink: 0;
+    background: linear-gradient(135deg, var(--brand), var(--brand-hover));
+    border-radius: 9px;
+    box-shadow: 0 2px 6px rgba(180, 83, 9, .25);
+  }
+  .brand-icon-wrap svg { width: 18px; height: 18px; }
+  .topbar-text { line-height: 1.25; }
+  .topbar-name { font-size: 12px; font-weight: 700; }
+  .topbar-status {
+    display: flex; align-items: center; gap: 4px;
+    font-size: 10px; color: var(--text-3);
+  }
+  .status-dot {
+    width: 5px; height: 5px;
+    background: #16A34A;
+    border-radius: 50%;
+  }
+
+  .msg { display: flex; align-items: flex-start; gap: 8px; margin-bottom: 10px; }
+  .msg:last-child { margin-bottom: 0; }
+  .msg .avatar {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 36px; height: 36px;
+    flex-shrink: 0;
+  }
+  .avatar--gradient {
+    background: linear-gradient(135deg, var(--brand), var(--brand-hover));
+    border-radius: 50%;
+    box-shadow: 0 2px 8px rgba(180, 83, 9, .3);
+  }
+  .avatar--gradient svg { width: 20px; height: 20px; }
+  .avatar--white {
+    background: var(--card);
+    border-radius: 50%;
+    box-shadow: var(--shadow-base);
+  }
+  .bubble {
+    max-width: 78%;
+    padding: 9px 12px;
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 4px 12px 12px 12px;
+    font-size: 12px;
+    line-height: 1.65;
+  }
+
+  /* 放大对照 */
+  .zoom-row {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    padding: 12px;
+    background: var(--bg);
+    border: 1px dashed var(--border);
+    border-radius: 12px;
+  }
+  .zoom-label { font-size: 11px; color: var(--text-3); line-height: 1.6; }
+  .zoom-label b { display: block; color: var(--text-2); font-size: 11.5px; }
+
+  /* ---------- D. 透明度 QA ---------- */
+  .swatches { display: flex; gap: 16px; flex-wrap: wrap; }
+  .swatch {
+    flex: 1 1 200px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 14px;
+    padding: 22px 16px 14px;
+    border-radius: 12px;
+    border: 1px solid var(--border);
+  }
+  .swatch-logos { display: flex; align-items: center; gap: 18px; }
+  .swatch-name {
+    font-size: 10.5px;
+    font-family: ui-monospace, Consolas, monospace;
+  }
+  .swatch-cover { background: var(--bg); }
+  .swatch-white { background: #fff; }
+  .swatch-dark { background: var(--text); }
+  .swatch-cover .swatch-name { color: var(--text-3); }
+  .swatch-white .swatch-name { color: var(--text-3); }
+  .swatch-dark .swatch-name { color: rgba(255, 255, 255, .55); }
+  .swatch-dark .brand-logo--tile { border-color: rgba(255, 255, 255, .18); }
+
+  /* ---------- E. 结论 ---------- */
+  table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+  th, td {
+    padding: 10px 12px;
+    text-align: left;
+    border-bottom: 1px solid var(--border);
+  }
+  th {
+    font-size: 11.5px;
+    font-weight: 600;
+    color: var(--text-2);
+    background: rgba(45, 30, 22, .03);
+  }
+  td:first-child { font-weight: 600; white-space: nowrap; }
+  tr:last-child td { border-bottom: 0; }
+  .yes { color: #16A34A; font-weight: 600; }
+  .no { color: #DC2626; font-weight: 600; }
+  .mid { color: var(--brand); font-weight: 600; }
+
+  .verdict {
+    margin-top: 20px;
+    padding: 14px 16px;
+    background: rgba(180, 83, 9, .06);
+    border-left: 3px solid var(--brand);
+    border-radius: 0 8px 8px 0;
+    font-size: 12.5px;
+    line-height: 1.8;
+    color: var(--text);
+  }
+  .verdict b { color: var(--brand); }
+</style>
+</head>
+<body>
+<div class="page">
+
+  <header class="page-head">
+    <h1 class="page-title">品牌 Logo 接入方案预览</h1>
+    <p class="page-sub">
+      页面按小程序真机 1 倍尺寸还原（<code>750rpx = 375px</code>，即 <code>1rpx = 0.5px</code>），
+      颜色与圆角取自 <code>src/styles/variables.scss</code>，与 <code>BrandLogo</code> 组件的取值一致。
+      小尺寸图标另附 2× 放大对照，便于判断真实辨识度。
+    </p>
+  </header>
+
+  <!-- A. 组件形态 -->
+  <section>
+    <div class="sec-head">
+      <span class="sec-no">A</span>
+      <span class="sec-title">BrandLogo 三种形态（已实现，可直接调用）</span>
+      <span class="sec-hint">留白：plain 0 / tile 12.5% / round 18%</span>
+    </div>
+    <div class="sec-body">
+      <div class="variant-row">
+        <div class="variant-label">variant="tile"<em>白底圆角卡片，登录页在用</em></div>
+        <div class="variant-items">
+          <div class="item">
+            <div class="brand-logo brand-logo--tile" style="width:72px;height:72px;padding:9px;border-radius:17px;">
+              <div class="brand-logo__img"></div>
+            </div>
+            <span>144rpx</span>
+          </div>
+          <div class="item">
+            <div class="brand-logo brand-logo--tile" style="width:48px;height:48px;padding:6px;border-radius:12px;">
+              <div class="brand-logo__img"></div>
+            </div>
+            <span>96rpx</span>
+          </div>
+          <div class="item">
+            <div class="brand-logo brand-logo--tile" style="width:32px;height:32px;padding:4px;border-radius:8px;">
+              <div class="brand-logo__img"></div>
+            </div>
+            <span>64rpx</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="variant-row">
+        <div class="variant-label">variant="round"<em>白底圆形，聊天头像候选</em></div>
+        <div class="variant-items">
+          <div class="item">
+            <div class="brand-logo brand-logo--round" style="width:36px;height:36px;padding:6px;">
+              <div class="brand-logo__img"></div>
+            </div>
+            <span>72rpx</span>
+          </div>
+          <div class="item">
+            <div class="brand-logo brand-logo--round" style="width:28px;height:28px;padding:5px;">
+              <div class="brand-logo__img"></div>
+            </div>
+            <span>56rpx</span>
+          </div>
+          <div class="item">
+            <div class="brand-logo brand-logo--round" style="width:20px;height:20px;padding:4px;">
+              <div class="brand-logo__img"></div>
+            </div>
+            <span>40rpx</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="variant-row">
+        <div class="variant-label">variant="plain"<em>纯图形无底，浅底场景</em></div>
+        <div class="variant-items">
+          <div class="item">
+            <div class="brand-logo brand-logo--plain" style="width:48px;height:48px;">
+              <div class="brand-logo__img"></div>
+            </div>
+            <span>96rpx</span>
+          </div>
+          <div class="item">
+            <div class="brand-logo brand-logo--plain" style="width:24px;height:24px;">
+              <div class="brand-logo__img"></div>
+            </div>
+            <span>48rpx</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- B. 登录页 -->
+  <section>
+    <div class="sec-head">
+      <span class="sec-no">B</span>
+      <span class="sec-title">登录页头部：改前 / 改后</span>
+      <span class="sec-hint">已按改后落地</span>
+    </div>
+    <div class="sec-body">
+      <div class="login-compare">
+        <div class="login-card">
+          <span class="login-tag tag-old">改前 · 渐变方块 + bot 图标</span>
+          <div class="head">
+            <div class="logo-old">
+              <svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <rect x="3" y="11" width="18" height="10" rx="2" />
+                <circle cx="12" cy="16" r="1" fill="#fff" />
+                <path d="M8 11V7a4 4 0 0 1 8 0v4" />
+                <line x1="9" y1="5" x2="15" y2="5" />
+              </svg>
+            </div>
+            <div class="login-title">AI-ETF</div>
+            <div class="login-sub">智能投资助手</div>
+          </div>
+        </div>
+
+        <div class="login-card">
+          <span class="login-tag tag-new">改后 · BrandLogo tile</span>
+          <div class="head">
+            <div class="brand-logo brand-logo--tile" style="width:72px;height:72px;padding:9px;border-radius:17px;">
+              <div class="brand-logo__img"></div>
+            </div>
+            <div class="login-title">AI-ETF</div>
+            <div class="login-sub">智能投资助手</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- C. 聊天头像 -->
+  <section>
+    <div class="sec-head">
+      <span class="sec-no">C</span>
+      <span class="sec-title">聊天头像 3 方案（待你选）</span>
+      <span class="sec-hint">头像 72rpx = 36px，顶栏 64rpx = 32px</span>
+    </div>
+    <div class="sec-body">
+      <div class="chat-grid">
+
+        <!-- 方案 A -->
+        <div class="chat-col">
+          <div class="chat-col-head">
+            <span class="chip">A</span>
+            <span class="chat-col-title">维持现状</span>
+          </div>
+          <div class="chat-col-note">渐变圆 + 白色 bot 线条图标，logo 完全不参与，改动为零。</div>
+          <div class="phone">
+            <div class="topbar">
+              <div class="brand-icon-wrap">
+                <svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <rect x="3" y="11" width="18" height="10" rx="2" />
+                  <circle cx="12" cy="16" r="1" fill="#fff" />
+                  <path d="M8 11V7a4 4 0 0 1 8 0v4" />
+                  <line x1="9" y1="5" x2="15" y2="5" />
+                </svg>
+              </div>
+              <div class="topbar-text">
+                <div class="topbar-name">小E</div>
+                <div class="topbar-status"><i class="status-dot"></i>在线 · 投资助手</div>
+              </div>
+            </div>
+            <div class="msg">
+              <div class="avatar avatar--gradient">
+                <svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <rect x="3" y="11" width="18" height="10" rx="2" />
+                  <circle cx="12" cy="16" r="1" fill="#fff" />
+                  <path d="M8 11V7a4 4 0 0 1 8 0v4" />
+                  <line x1="9" y1="5" x2="15" y2="5" />
+                </svg>
+              </div>
+              <div class="bubble">沪深300ETF 近一月涨幅 4.2%，要不要看看估值分位？</div>
+            </div>
+            <div class="msg">
+              <div class="avatar avatar--gradient">
+                <svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <rect x="3" y="11" width="18" height="10" rx="2" />
+                  <circle cx="12" cy="16" r="1" fill="#fff" />
+                  <path d="M8 11V7a4 4 0 0 1 8 0v4" />
+                  <line x1="9" y1="5" x2="15" y2="5" />
+                </svg>
+              </div>
+              <div class="bubble">已加入自选。</div>
+            </div>
+          </div>
+          <div class="zoom-row">
+            <div class="avatar avatar--gradient" style="width:72px;height:72px;">
+              <svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:40px;height:40px;">
+                <rect x="3" y="11" width="18" height="10" rx="2" />
+                <circle cx="12" cy="16" r="1" fill="#fff" />
+                <path d="M8 11V7a4 4 0 0 1 8 0v4" />
+                <line x1="9" y1="5" x2="15" y2="5" />
+              </svg>
+            </div>
+            <div class="zoom-label"><b>2× 放大</b>图标本身清晰，但和「小E」品牌无关</div>
+          </div>
+        </div>
+
+        <!-- 方案 B -->
+        <div class="chat-col">
+          <div class="chat-col-head">
+            <span class="chip">B</span>
+            <span class="chat-col-title">白底圆 + 彩色 logo</span>
+          </div>
+          <div class="chat-col-note">把渐变换白底，深棕原色直接压上去，对比充足。</div>
+          <div class="phone">
+            <div class="topbar">
+              <div class="brand-logo brand-logo--tile" style="width:32px;height:32px;padding:4px;border-radius:8px;">
+                <div class="brand-logo__img"></div>
+              </div>
+              <div class="topbar-text">
+                <div class="topbar-name">小E</div>
+                <div class="topbar-status"><i class="status-dot"></i>在线 · 投资助手</div>
+              </div>
+            </div>
+            <div class="msg">
+              <div class="brand-logo brand-logo--round" style="width:36px;height:36px;padding:6px;">
+                <div class="brand-logo__img"></div>
+              </div>
+              <div class="bubble">沪深300ETF 近一月涨幅 4.2%，要不要看看估值分位？</div>
+            </div>
+            <div class="msg">
+              <div class="brand-logo brand-logo--round" style="width:36px;height:36px;padding:6px;">
+                <div class="brand-logo__img"></div>
+              </div>
+              <div class="bubble">已加入自选。</div>
+            </div>
+          </div>
+          <div class="zoom-row">
+            <div class="brand-logo brand-logo--round" style="width:72px;height:72px;padding:12px;">
+              <div class="brand-logo__img"></div>
+            </div>
+            <div class="zoom-label"><b>2× 放大</b>图形完整可辨，代价是白底在米色聊天区里略「亮」</div>
+          </div>
+        </div>
+
+        <!-- 方案 C -->
+        <div class="chat-col">
+          <div class="chat-col-head">
+            <span class="chip">C</span>
+            <span class="chat-col-title">渐变圆 + 彩色 logo</span>
+          </div>
+          <div class="chat-col-note">只换图不改容器，成本最低——但深棕压在琥珀上，几乎糊成一团。</div>
+          <div class="phone">
+            <div class="topbar">
+              <div class="brand-icon-wrap">
+                <div class="brand-logo__img" style="width:22px;height:22px;"></div>
+              </div>
+              <div class="topbar-text">
+                <div class="topbar-name">小E</div>
+                <div class="topbar-status"><i class="status-dot"></i>在线 · 投资助手</div>
+              </div>
+            </div>
+            <div class="msg">
+              <div class="avatar avatar--gradient">
+                <div class="brand-logo__img" style="width:26px;height:26px;"></div>
+              </div>
+              <div class="bubble">沪深300ETF 近一月涨幅 4.2%，要不要看看估值分位？</div>
+            </div>
+            <div class="msg">
+              <div class="avatar avatar--gradient">
+                <div class="brand-logo__img" style="width:26px;height:26px;"></div>
+              </div>
+              <div class="bubble">已加入自选。</div>
+            </div>
+          </div>
+          <div class="zoom-row">
+            <div class="avatar avatar--gradient" style="width:72px;height:72px;">
+              <div class="brand-logo__img" style="width:52px;height:52px;"></div>
+            </div>
+            <div class="zoom-label"><b>2× 放大</b>棕色系互相吃掉，边缘完全消失，不可用</div>
+          </div>
+        </div>
+
+      </div>
+    </div>
+  </section>
+
+  <!-- D. 透明度 QA -->
+  <section>
+    <div class="sec-head">
+      <span class="sec-no">D</span>
+      <span class="sec-title">透明底质量检查</span>
+      <span class="sec-hint">去白底是否留了白边</span>
+    </div>
+    <div class="sec-body">
+      <div class="swatches">
+        <div class="swatch swatch-cover">
+          <div class="swatch-logos">
+            <div class="brand-logo brand-logo--plain" style="width:56px;height:56px;"><div class="brand-logo__img"></div></div>
+            <div class="brand-logo brand-logo--tile" style="width:56px;height:56px;padding:7px;border-radius:13px;"><div class="brand-logo__img"></div></div>
+          </div>
+          <span class="swatch-name">--bg-primary 米色</span>
+        </div>
+        <div class="swatch swatch-white">
+          <div class="swatch-logos">
+            <div class="brand-logo brand-logo--plain" style="width:56px;height:56px;"><div class="brand-logo__img"></div></div>
+            <div class="brand-logo brand-logo--tile" style="width:56px;height:56px;padding:7px;border-radius:13px;"><div class="brand-logo__img"></div></div>
+          </div>
+          <span class="swatch-name">#FFFFFF 白</span>
+        </div>
+        <div class="swatch swatch-dark">
+          <div class="swatch-logos">
+            <div class="brand-logo brand-logo--plain" style="width:56px;height:56px;"><div class="brand-logo__img"></div></div>
+            <div class="brand-logo brand-logo--tile" style="width:56px;height:56px;padding:7px;border-radius:13px;"><div class="brand-logo__img"></div></div>
+          </div>
+          <span class="swatch-name">#2D1E16 深棕</span>
+        </div>
+      </div>
+      <p class="page-sub" style="margin-top:16px;">
+        深棕底是最严格的检验：如果去白底时留了半透明白边，这里会出现一圈灰雾。目视为干净边缘。
+      </p>
+    </div>
+  </section>
+
+  <!-- E. 结论 -->
+  <section>
+    <div class="sec-head">
+      <span class="sec-no">E</span>
+      <span class="sec-title">怎么选</span>
+    </div>
+    <div class="sec-body">
+      <table>
+        <thead>
+          <tr>
+            <th>方案</th>
+            <th>36px 下可辨</th>
+            <th>品牌感</th>
+            <th>改动成本</th>
+            <th>主要风险</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>A 维持现状</td>
+            <td class="yes">强</td>
+            <td class="no">弱</td>
+            <td class="yes">零</td>
+            <td>logo 在 App 里只出现在登录页，浪费</td>
+          </tr>
+          <tr>
+            <td>B 白底圆 + logo</td>
+            <td class="yes">可辨</td>
+            <td class="yes">强</td>
+            <td class="mid">中（改 3 个文件）</td>
+            <td>白底在米色聊天区偏亮，密集对话时略抢眼</td>
+          </tr>
+          <tr>
+            <td>C 渐变圆 + logo</td>
+            <td class="no">糊</td>
+            <td class="mid">中</td>
+            <td class="yes">低</td>
+            <td>棕压棕，图形边缘消失，不建议</td>
+          </tr>
+        </tbody>
+      </table>
+
+      <div class="verdict">
+        建议走 <b>方案 B</b>：<code>ChatMessageBubble</code>、<code>ChatLoadingIndicator</code> 换成 <code>&lt;BrandLogo :size="72" variant="round" /&gt;</code>；<code>ChatTopBar</code> 改用 <code>&lt;BrandLogo :size="64" /&gt;</code>，保持圆角卡片形。觉得白底偏亮还有第三条路——<b>B 的缩小版</b>：头像从 <code>72rpx</code> 收到 <code>64rpx</code>，白底面积变小，亮度问题基本消失。
+      </div>
+    </div>
+  </section>
+
+</div>
+</body>
+</html>

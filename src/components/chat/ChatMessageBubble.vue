@@ -10,10 +10,8 @@
     class="message-wrapper"
     :class="isUser ? 'message-wrapper--user' : 'message-wrapper--bot'"
   >
-    <!-- AI 头像（仅 AI 消息显示） -->
-    <view v-if="!isUser" class="avatar">
-      <SvgIcon name="bot" size="40rpx" color="white" />
-    </view>
+    <!-- AI 头像（仅 AI 消息显示）：品牌 logo 白底圆 -->
+    <BrandLogo v-if="!isUser" :size="72" variant="round" />
 
     <view class="bubble-content">
       <view
@@ -35,7 +33,7 @@
 
 <script setup lang="ts">
 import { computed } from 'vue';
-import SvgIcon from '@/components/common/SvgIcon.vue';
+import BrandLogo from '@/components/common/BrandLogo.vue';
 import { renderMarkdown } from '@/utils/markdown';
 import type { ChatMessage } from '@/types/models.d';
 
@@ -82,16 +80,7 @@ const formattedTime = computed(() => {
   flex-direction: row;
 }
 
-/* AI 头像 */
-.avatar {
-  @include flex-center;
-  flex-shrink: 0;
-  width: 72rpx;
-  height: 72rpx;
-  background: linear-gradient(135deg, $color-brand-primary, $color-brand-hover);
-  border-radius: $radius-circle;
-  box-shadow: 0 2rpx 8rpx rgba($color-brand-primary, 0.3);
-}
+/* AI 头像尺寸/底/圆角由 BrandLogo 组件统一提供，此处不再重复定义 */
 
 .bubble-content {
   @include flex(column, flex-start, stretch);

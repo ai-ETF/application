@@ -7,9 +7,7 @@
 
 <template>
   <view class="loading-wrapper">
-    <view class="avatar">
-      <SvgIcon name="bot" size="32rpx" color="white" />
-    </view>
+    <BrandLogo :size="72" variant="round" />
     <view class="loading-card">
       <view class="loading-dots">
         <view class="dot"></view>
@@ -22,7 +20,7 @@
 </template>
 
 <script setup lang="ts">
-import SvgIcon from '@/components/common/SvgIcon.vue';
+import BrandLogo from '@/components/common/BrandLogo.vue';
 
 interface Props {
   text?: string;
@@ -37,20 +35,11 @@ withDefaults(defineProps<Props>(), {
 .loading-wrapper {
   @include flex(row, flex-start, center);
   margin-bottom: $spacing-md;
-  /* 小程序适配：gap 替换为 margin */
-  .avatar + .loading-card {
+  .loading-card {
+    /* 小程序适配：gap 替换为 margin。
+       头像改由 BrandLogo 直接渲染，没有 .avatar 包裹层了，间距挂在卡片上 */
     margin-left: $spacing-sm;
   }
-}
-
-.avatar {
-  @include flex-center;
-  flex-shrink: 0;
-  width: 72rpx;
-  height: 72rpx;
-  background: linear-gradient(135deg, $color-brand-primary, $color-brand-hover);
-  border-radius: $radius-circle;
-  box-shadow: 0 2rpx 8rpx rgba($color-brand-primary, 0.3);
 }
 
 .loading-card {

@@ -44,9 +44,16 @@
 /**
  * 文字溢出省略号
  * @param {number} $lines - 显示行数，默认单行
+ *
+ * ⚠️ 单行分支必须显式 block 化：
+ *   `overflow` / `text-overflow` 对 inline 元素**不生效**。
+ *   而小程序里 `text` 标签默认是 inline，直接 @include 到 `text` 上
+ *   会出现「没截断、文字直接画到右边相邻列上」的假象（自选/搜索结果踩过）。
+ *   这里统一 block 化，flex 子项本来就会被 blockify，加与不加等价。
  */
 @mixin text-ellipsis($lines: 1) {
   @if $lines == 1 {
+    display: block;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
@@ -118,4 +125,166 @@
     color: $color-loss;
     background-color: $color-loss-bg;
   }
+}
+
+/* ============================================
+ * 布局与列表节奏
+ * ============================================ */
+
+/**
+ * 列表堆叠 —— 为列表项之间设置统一的垂直间距
+ * @description
+ * 小程序对 flex `gap` 支持不稳定，项目统一用相邻兄弟选择器实现。
+ * 传入子项类名，避免使用通配符（WXSS 对 `*` 支持不可靠）。
+ *
+ * ⚠️ 列表项若是「自定义组件」，必须在调用处显式传同名 class：
+ *      <PositionItem class="position-item" />
+ *   因为小程序里自定义组件渲染成 <position-item> 外壳，class 只会落在
+ *   组件内部的根节点上，父页面的 wxss 无法穿透样式隔离去匹配它。
+ *   不给壳节点 class 时，`.list > .item + .item` 一条都匹配不上，
+ *   间距会 100% 丢失 —— H5 端却完全正常，属于只在真机/小程序暴露的差异。
+ *
+ * @param {string} $item - 子项类名，如 '.position-item'
+ * @param {number} $gap  - 项间距，默认 $gap-list（12px）
+ *
+ * @example
+ * .position-list { @include stack('.position-item'); }
+ */
+@mixin stack($item, $gap: $gap-list) {
+  > #{$item} + #{$item} {
+    margin-top: $gap;
+  }
+}
+
+/**
+ * 图标与文字的固定间距
+ * @description 替代各处手写的 `.svg-icon + .xxx { margin-left }`
+ * @param {list} $targets - 图标后面的元素选择器列表，默认 view / text
+ * @param {number} $gap    - 间距，默认 $gap-inline（8px）
+ *
+ * @example
+ * .card-title-row { @include icon-gap; }                 // 8px
+ * .app-row__main  { @include icon-gap($gap: $gap-block); } // 16px
+ *
+ * 注意：必须用 @each 逐个生成选择器。若把 'view, text' 当成一个字符串插值，
+ * 逗号会把第二个选择器从 `.svg-icon + text` 拆成独立的 `text`，
+ * 导致容器内所有文字都被加上 margin-left。
+ */
+@mixin icon-gap($targets: (view, text), $gap: $gap-inline) {
+  @each $target in $targets {
+    .svg-icon + #{$target} {
+      margin-left: $gap;
+    }
+  }
+}
+
+/**
+ * 分隔式列表行
+ * @description
+ * 行与行之间靠 2rpx 分割线区分，不额外增加间距——
+ * 这是与「卡片式列表（@include stack）」并列的第二种列表范式，二者不混用。
+ * @param {number} $py - 上下留白，默认 $row-padding-y
+ * @param {number} $px - 左右留白，默认 $row-padding-x
+ */
+@mixin divided-row($py: $row-padding-y, $px: $row-padding-x) {
+  display: flex;
+  align-items: center;
+  min-height: $row-min-height;
+  padding: $py $px;
+
+  & + & {
+    border-top: 2rpx solid $color-border-light;
+  }
+}
+
+/**
+ * 区块标题
+ * @description 标题与首项之间保留 $gap-title，必须大于列表项间距，
+ * 否则标题会"贴"到第一条内容上，分组关系失效。
+ */
+@mixin section-heading($bottom: $gap-title) {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-bottom: $bottom;
+}
+
+/* ============================================
+ * 交互与可访问性
+ * ============================================ */
+
+/**
+ * 扩大点击热区
+ * @description 视觉尺寸保持不变，用透明伪元素把可点区域撑到 $hit-height-sm 以上。
+ * 用于行内的小按钮（"+ 添加""交易记录"等），避免视觉变大破坏排版。
+ * @param {number} $expand - 向外扩展的距离
+ */
+@mixin hit-area($expand: 16rpx) {
+  position: relative;
+
+  &::after {
+    content: '';
+    position: absolute;
+    top: -$expand;
+    right: -$expand;
+    bottom: -$expand;
+    left: -$expand;
+  }
+}
+
+/**
+ * 按压反馈
+ * @description 统一列表项/卡片的点击反馈，避免每处各写一个 opacity 值
+ */
+@mixin pressable($opacity: 0.9) {
+  transition: opacity $transition-fast $ease-in-out, transform $transition-fast $ease-in-out;
+
+  &:active {
+    opacity: $opacity;
+    transform: scale(0.995);
+  }
+}
+
+/* ============================================
+ * 排版
+ * ============================================ */
+
+/**
+ * 等宽数字
+ * @description
+ * 金融类数字必须等宽：不同数值的小数点要在同一竖线上，否则纵向扫读时列会"跳"。
+ * 任何参与对齐的金额、价格、涨跌幅都应使用。
+ */
+@mixin numeric() {
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: 'tnum';
+  letter-spacing: 0;
+}
+
+/* ============================================
+ * 状态区块
+ * ============================================ */
+
+/**
+ * 加载 / 空 / 错误三态容器
+ * @description 项目里这组样式在 5 个文件中被重复实现了 5 次，收敛为一处
+ * @param {number} $py - 上下留白
+ */
+@mixin state-block($py: 96rpx) {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: $py $gap-block;
+  text-align: center;
+}
+
+/**
+ * 状态区块中的操作链接（"重试""去登录"）
+ */
+@mixin state-action() {
+  margin-top: $gap-block;
+  font-size: $font-size-base;
+  color: $color-brand-primary;
+  font-weight: $font-weight-medium;
 }

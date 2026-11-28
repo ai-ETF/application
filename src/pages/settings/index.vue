@@ -18,10 +18,10 @@
  */
 
 <template>
-  <view class="page-container" :style="{ minHeight: windowHeight + 'px' }">
+  <view class="page-container">
     <scroll-view class="page-scroll" scroll-y>
       <!-- ==================== 用户信息头部 ==================== -->
-      <view class="user-header" :style="{ paddingTop: statusBarHeight + 'px' }">
+      <view class="user-header" :style="{ paddingTop: statusBarHeight + 10 + 'px' }">
         <view class="header-content">
           <!-- 左侧：头像 + 昵称 -->
           <view class="user-info-section">
@@ -32,7 +32,7 @@
             <!-- 用户名 + 欢迎文案 -->
             <view class="user-text-group">
               <text class="username">{{ displayName }}</text>
-              <text class="welcome-text">{{ authStore.isAuthenticated ? '已安全登录 · 1 小时有效' : '请先登录查看个人数据' }}</text>
+              <text class="welcome-text">{{ authStore.isAuthenticated ? '已安全登录 · 自动续期' : '请先登录查看个人数据' }}</text>
             </view>
           </view>
           <!-- 右侧：操作图标 -->
@@ -74,51 +74,45 @@
           </view>
         </view>
 
-        <!-- 菜单列表 -->
-        <view class="menu-group">
+        <!-- 菜单列表：分隔式列表范式，行间分割线由 .app-list--divided 提供 -->
+        <view class="app-list app-list--divided">
           <!-- 新闻订阅菜单项 -->
-          <view class="menu-card" @tap="handleNewsClick">
-            <view class="menu-left">
+          <view class="app-list__item app-row" @tap="handleNewsClick">
+            <view class="app-row__main">
               <view class="menu-icon-box">
                 <SvgIcon name="file-text" size="36rpx" color="brand" />
               </view>
               <text class="menu-text">新闻订阅</text>
             </view>
-            <view class="menu-right">
+            <view class="app-row__extra">
               <SvgIcon name="chevron-right" size="32rpx" color="tertiary" />
             </view>
           </view>
 
-          <!-- 分割线 -->
-          <view class="menu-divider"></view>
-
           <!-- 风险画像测评菜单项 -->
-          <view class="menu-card" @tap="handleRiskClick">
-            <view class="menu-left">
+          <view class="app-list__item app-row" @tap="handleRiskClick">
+            <view class="app-row__main">
               <view class="menu-icon-box">
                 <SvgIcon name="clipboard" size="36rpx" color="brand" />
               </view>
               <text class="menu-text">风险画像测评</text>
             </view>
-            <view class="menu-right">
+            <view class="app-row__extra">
               <text v-if="!userStore.userInfo.hasRiskAssessment" class="menu-tag">去测评</text>
               <text v-else class="menu-tag menu-tag--done">已测评</text>
               <SvgIcon name="chevron-right" size="32rpx" color="tertiary" />
             </view>
           </view>
 
-          <!-- 分割线 -->
-          <view class="menu-divider"></view>
-
           <!-- 意见反馈菜单项 -->
-          <view class="menu-card" @tap="handleFeedbackClick">
-            <view class="menu-left">
+          <view class="app-list__item app-row" @tap="handleFeedbackClick">
+            <view class="app-row__main">
               <view class="menu-icon-box">
                 <SvgIcon name="message-square" size="36rpx" color="brand" />
               </view>
               <text class="menu-text">意见反馈</text>
             </view>
-            <view class="menu-right">
+            <view class="app-row__extra">
               <SvgIcon name="chevron-right" size="32rpx" color="tertiary" />
             </view>
           </view>
@@ -156,7 +150,7 @@ import { getAccountSummary } from '@/api';
 import { useSystemInfo } from '@/composables/useSystemInfo';
 
 /** 窗口高度 + 状态栏高度，用于页面全屏适配 */
-const { windowHeight, statusBarHeight } = useSystemInfo();
+const { statusBarHeight } = useSystemInfo();
 
 // ==================== Store ====================
 
@@ -340,13 +334,17 @@ function handleFeedbackClick() {
 <style lang="scss" scoped>
 /* ==================== 页面容器 ==================== */
 .page-container {
+  height: 100vh;
   display: flex;
   flex-direction: column;
+  overflow: hidden;
+  box-sizing: border-box;
   background-color: $color-bg-primary;
 }
 
 .page-scroll {
   flex: 1;
+  height: 0;
   min-height: 0;
 }
 
@@ -428,12 +426,12 @@ function handleFeedbackClick() {
   @include flex(column, flex-start, stretch);
   padding: 0 $spacing-base;
 
-  .holdings-card + .menu-group {
-    margin-top: $spacing-md;
+  .holdings-card + .app-list {
+    margin-top: $gap-block;
   }
 
-  .menu-group + .logout-card {
-    margin-top: $spacing-md;
+  .app-list + .logout-card {
+    margin-top: $gap-block;
   }
 }
 
@@ -503,31 +501,14 @@ function handleFeedbackClick() {
   font-weight: $font-weight-medium;
 }
 
-/* ==================== 菜单组 ==================== */
-.menu-group {
-  @include card;
-  padding: 0;
-  overflow: hidden;
-}
-
-/* 菜单卡片（紧凑型） */
-.menu-card {
-  @include flex(row, space-between, center);
-  padding: $spacing-base $card-padding;
-  transition: all $transition-fast $ease-in-out;
-}
-
-.menu-left {
-  @include flex(row, flex-start, center);
-
-  .menu-icon-box + .menu-text {
-    margin-left: $spacing-base;
-  }
-}
-
-/* 菜单图标容器：圆角方形琥珀背景 */
+/* ==================== 菜单 ====================
+ * 列表容器、行内边距、行间分割线全部来自全局层
+ * （.app-list--divided / .app-row / .app-row__main / .app-row__extra），
+ * 这里只保留菜单特有的图标容器与文字样式。
+ */
 .menu-icon-box {
   @include flex-center;
+  flex-shrink: 0;
   width: 72rpx;
   height: 72rpx;
   background-color: $color-brand-bg;
@@ -540,14 +521,6 @@ function handleFeedbackClick() {
   color: $color-text-primary;
 }
 
-.menu-right {
-  @include flex(row, flex-end, center);
-
-  .menu-tag + .svg-icon {
-    margin-left: $spacing-sm;
-  }
-}
-
 /* 操作标签文字 */
 .menu-tag {
   font-size: $font-size-sm;
@@ -557,13 +530,6 @@ function handleFeedbackClick() {
 
 .menu-tag--done {
   color: $color-text-tertiary;
-}
-
-/* 分割线 */
-.menu-divider {
-  height: 2rpx;
-  background-color: $color-border-light;
-  margin: 0 $spacing-base;
 }
 
 .logout-card {

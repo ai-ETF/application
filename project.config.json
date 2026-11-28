@@ -12,7 +12,14 @@
       "outputPath": ""
     },
     "useCompilerPlugins": false,
-    "minifyWXML": true
+    "minifyWXML": true,
+    "compileWorklet": false,
+    "uploadWithSourceMap": true,
+    "packNpmManually": false,
+    "minifyWXSS": true,
+    "localPlugins": false,
+    "disableUseStrict": false,
+    "condition": false
   },
   "compileType": "miniprogram",
   "simulatorPluginLibVersion": {},
@@ -21,5 +28,7 @@
     "include": []
   },
   "appid": "wx4345af65c586dd70",
-  "editorSetting": {}
+  "editorSetting": {},
+  "miniprogramRoot": "dist/build/mp-weixin",
+  "isGameTourist": false
 }

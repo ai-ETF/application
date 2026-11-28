@@ -374,18 +374,21 @@ function formatSessionTime(dateStr: string): string {
 .session-item {
   display: flex;
   align-items: center;
-  padding: $spacing-md $spacing-base;
-  margin: 0 $spacing-sm;
+  padding: $row-padding-y $row-padding-x;
+  margin: 0 $gap-inline;
   border-radius: $radius-md;
-  transition: all 0.15s ease;
+  /* 预留边框位置：选中态只换颜色，不改变盒模型，避免点击时内容位移 */
+  border: 2rpx solid transparent;
+  transition: background-color $transition-fast $ease-in-out,
+              border-color $transition-fast $ease-in-out;
   cursor: pointer;
   .session-icon + .session-info,
-  .session-info + .session-actions { margin-left: $spacing-md; }
+  .session-info + .session-actions { margin-left: $gap-block; }
 }
 
 .session-item--active {
   background-color: $color-brand-bg;
-  border: 2rpx solid rgba($color-brand-primary, 0.15);
+  border-color: rgba($color-brand-primary, 0.15);
 }
 
 .session-icon {

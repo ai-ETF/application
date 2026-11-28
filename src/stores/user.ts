@@ -7,7 +7,8 @@
 import { defineStore } from 'pinia';
 import { ref, computed } from 'vue';
 import type { UserInfo } from '@/types/models.d';
-import { getAuthSession, getUserScopedStorageKey, isAuthSessionValid } from '@/utils/auth';
+import { getAuthSession, getUserScopedStorageKey } from '@/utils/auth';
+import { hasSession } from '@/utils/session';
 
 /**
  * 用户状态 Store
@@ -71,7 +72,8 @@ export const useUserStore = defineStore('user', () => {
    */
   function initAuth() {
     const session = getAuthSession();
-    if (!isAuthSessionValid(session)) {
+    // 只要求「有会话」：access_token 可能已过期，但请求层会自动续期
+    if (!session || !hasSession()) {
       clearAuth();
       return;
     }

@@ -1,6 +1,7 @@
 /** 认证业务逻辑：对接 FastAPI + Supabase Auth，并维护一小时本地会话。 */
 import { ref } from 'vue';
-import { API_BASE } from '@/config';
+import { request } from '@/utils/request';
+import { hasSession } from '@/utils/session';
 import { useAuthStore } from '@/stores/auth';
 import { useChatStore } from '@/stores/chat';
 import { useUserStore } from '@/stores/user';
@@ -66,6 +67,28 @@ function responseMessage(data: any): string {
   return data?.error || data?.message || '';
 }
 
+/**
+ * 取后端下发的 refresh_token。
+ *
+ * 后端字段名历史上有过 `refresh_token` / `Refresh_token` 两种写法，
+ * 只认下划线小写会导致「登录正常、但续期永远失败 → 每小时被踢一次」，
+ * 且症状完全不体现在登录步骤上。这里做一次宽松兜底。
+ */
+function pickRefreshToken(data: any): string | undefined {
+  const value = data?.refresh_token ?? data?.refreshToken ?? data?.Refresh_token ?? data?.RefreshToken;
+  return typeof value === 'string' && value ? value : undefined;
+}
+
+/** 登录/注册成功后把会话指纹打出来，续期排查全靠这几行。 */
+function logSessionFingerprint(action: string, data: any, refreshToken?: string) {
+  console.log(
+    `[useAuth] ${action}成功`,
+    '| user_id:', data?.user_id,
+    '| expires_in:', data?.expires_in,
+    '| refresh_token:', refreshToken ? `已下发（${refreshToken.length} 位）` : '❌ 未下发，无法自动续期',
+  );
+}
+
 /** 清空所有只属于当前用户的内存状态，服务端数据不会被删除。 */
 function resetUserMemory() {
   useChatStore().resetForAuthChange();
@@ -106,26 +129,41 @@ export function useAuth() {
     errorMessage.value = '';
     try {
       const email = accountToBackendEmail(account);
-      const res = await uni.request({
-        url: `${API_BASE}/api/secure-chat/login`,
+      const res = await request<Partial<AuthTokenResponse> & Record<string, any>>({
+        url: '/api/secure-chat/login',
         method: 'POST',
-        header: { 'Content-Type': 'application/json' },
         data: { email, password },
         timeout: 15000,
       });
-      const data = parseResponseData(res.data) as Partial<AuthTokenResponse> & Record<string, any>;
-      if (res.statusCode === 200 && data.access_token && data.user_id) {
+      const data = parseResponseData(res.data);
+      if (data.access_token && data.user_id) {
         const user = buildUser(account, data.user_id);
+        const refreshToken = pickRefreshToken(data);
         resetUserMemory();
-        authStore.setSession(data.access_token, user, data.expires_in);
+        authStore.setSession({
+          accessToken: data.access_token,
+          refreshToken,
+          expiresIn: data.expires_in,
+          user,
+        });
         useUserStore().initAuth();
-        console.log('[useAuth] 登录成功，用户 ID:', data.user_id);
+        // 写盘后立刻自检：没写进去就别跳转，否则只会被路由守卫打回登录页，
+        // 用户看到的是「点了登录什么都没发生」。
+        if (!hasSession()) {
+          console.error('[useAuth] 会话写入失败，取消跳转');
+          errorMessage.value = '登录状态保存失败，请重试';
+          return { error: errorMessage.value };
+        }
+        logSessionFingerprint('登录', data, refreshToken);
         return { error: null, user };
       }
       errorMessage.value = translateError(responseMessage(data), res.statusCode);
       return { error: errorMessage.value };
     } catch (error: any) {
-      errorMessage.value = translateNetworkError(error);
+      // request() 对非 2xx 会抛出带 statusCode 的 HTTP 错误；无 statusCode 则为网络错误
+      errorMessage.value = error?.statusCode
+        ? translateError(error.message || '', error.statusCode)
+        : translateNetworkError(error);
       return { error: errorMessage.value };
     } finally {
       loading.value = false;
@@ -143,21 +181,31 @@ export function useAuth() {
     errorMessage.value = '';
     try {
       const email = accountToBackendEmail(username);
-      const res = await uni.request({
-        url: `${API_BASE}/api/secure-chat/register`,
+      const res = await request<RegisterResponse & Record<string, any>>({
+        url: '/api/secure-chat/register',
         method: 'POST',
-        header: { 'Content-Type': 'application/json' },
         data: { email, password },
         timeout: 15000,
       });
-      const data = parseResponseData(res.data) as RegisterResponse & Record<string, any>;
-      if (res.statusCode === 200 && data.success) {
+      const data = parseResponseData(res.data);
+      if (data.success) {
         if (data.access_token && data.user_id) {
           const user = buildUser(username, data.user_id);
+          const refreshToken = pickRefreshToken(data);
           resetUserMemory();
-          authStore.setSession(data.access_token, user, data.expires_in);
+          authStore.setSession({
+            accessToken: data.access_token,
+            refreshToken,
+            expiresIn: data.expires_in,
+            user,
+          });
           useUserStore().initAuth();
-          console.log('[useAuth] 注册并自动登录成功，用户 ID:', data.user_id);
+          if (!hasSession()) {
+            console.error('[useAuth] 注册后会话写入失败，取消跳转');
+            errorMessage.value = '登录状态保存失败，请重试';
+            return { error: errorMessage.value };
+          }
+          logSessionFingerprint('注册并自动登录', data, refreshToken);
           return { error: null, autoLoggedIn: true, user };
         }
         return { error: null, autoLoggedIn: false, message: data.message };
@@ -165,7 +213,9 @@ export function useAuth() {
       errorMessage.value = translateError(responseMessage(data), res.statusCode);
       return { error: errorMessage.value };
     } catch (error: any) {
-      errorMessage.value = translateNetworkError(error);
+      errorMessage.value = error?.statusCode
+        ? translateError(error.message || '', error.statusCode)
+        : translateNetworkError(error);
       return { error: errorMessage.value };
     } finally {
       loading.value = false;
@@ -175,18 +225,17 @@ export function useAuth() {
   async function logout() {
     console.log('[useAuth] 退出登录');
     loading.value = true;
-    const token = authStore.session?.token || '';
     try {
-      if (token) {
-        await uni.request({
-          url: `${API_BASE}/api/secure-chat/logout`,
+      if (hasSession()) {
+        // token 由 request 层自动从会话注入；logout 的 401 被视为业务结果，不会触发跳转
+        await request({
+          url: '/api/secure-chat/logout',
           method: 'POST',
-          header: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
           timeout: 10000,
         });
       }
     } catch (error) {
-      // 后端不可达时仍清理本地；JWT 最迟会在一小时到期。
+      // 后端不可达时仍清理本地：本地会话清掉后，refresh_token 也就不再被使用。
       console.warn('[useAuth] 后端登出异常，继续清理本地会话:', error);
     } finally {
       authStore.clearAuth();

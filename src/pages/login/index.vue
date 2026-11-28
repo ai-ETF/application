@@ -15,8 +15,8 @@
     <view class="login-wrap">
       <!-- LOGO 和标题 -->
       <view class="header-section">
-        <view class="logo-wrapper">
-          <SvgIcon name="bot" size="56rpx" color="white" />
+        <view class="logo-slot">
+          <BrandLogo :size="144" />
         </view>
         <text class="app-title">AI-ETF</text>
         <text class="app-subtitle">智能投资助手</text>
@@ -24,6 +24,15 @@
 
       <!-- 表单区域 -->
       <view class="form-section">
+        <!-- 演示入口：开发环境可见；点击后自动切到 mock 并用演示账号登录 -->
+        <view v-if="showDemoEntry" class="mock-tip" @tap="handleDemoLogin">
+          <view class="mock-tip__main">
+            <SvgIcon name="alert-circle" size="28rpx" color="brand" />
+            <text class="mock-tip__text">{{ mockMode ? 'Mock 模式 · 任意账号可登录' : '本地演示模式（无需后端）' }}</text>
+          </view>
+          <text class="mock-tip__action">{{ mockMode ? '一键登录' : '开启并登录' }}</text>
+        </view>
+
         <!-- 用户名输入框；仍兼容旧账号使用邮箱登录 -->
         <view class="input-group">
           <view class="input-icon-wrap">
@@ -89,8 +98,10 @@
 <script setup lang="ts">
 import { ref, computed } from 'vue';
 import SvgIcon from '@/components/common/SvgIcon.vue';
+import BrandLogo from '@/components/common/BrandLogo.vue';
 import { useAuth } from '@/composables/useAuth';
 import { useSystemInfo } from '@/composables/useSystemInfo';
+import { IS_DEV, MOCK_DEMO_ACCOUNT, isMockEnabled, setMockMode } from '@/config';
 
 /** 窗口高度 + 状态栏高度，用于页面全屏适配 */
 const { windowHeight, statusBarHeight } = useSystemInfo();
@@ -100,6 +111,24 @@ const { windowHeight, statusBarHeight } = useSystemInfo();
 const account = ref<string>('');
 const password = ref<string>('');
 const showPassword = ref<boolean>(false);
+
+/**
+ * 是否处于 mock 模式
+ *
+ * 只在进入页面时求值一次：登录过程中切换 mock 没有意义，
+ * 反而会让提示条在点下按钮后突然消失。
+ */
+const mockMode = ref<boolean>(isMockEnabled());
+
+// mock 模式下预填演示账号——mock 不校验密码，但用户名有 3-32 位格式校验，
+// 空着手填容易先撞上一次「用户名格式不正确」的假错误。
+if (mockMode.value) {
+  account.value = MOCK_DEMO_ACCOUNT.username;
+  password.value = MOCK_DEMO_ACCOUNT.password;
+}
+
+/** 演示入口：开发环境始终可见（哪怕还没开 mock），生产构建只在已开 mock 时出现 */
+const showDemoEntry = computed(() => mockMode.value || IS_DEV);
 
 const { login, loading: isLoading, errorMessage } = useAuth();
 
@@ -128,6 +157,27 @@ async function handleLogin() {
     console.log('[LoginPage] 登录成功，跳转首页');
     uni.reLaunch({ url: '/pages/index/index' });
   }
+}
+
+/**
+ * 一键登录（演示入口）
+ * @description
+ * 没开 mock 时先切到 mock，再填入演示账号并提交；
+ * 省去「打开控制台敲 __mock.on() → 回登录页 → 手填账号」这一串操作。
+ */
+async function handleDemoLogin() {
+  if (isLoading.value) return;
+
+  if (!mockMode.value) {
+    setMockMode(true);
+    mockMode.value = true;
+    console.log('[LoginPage] 已切换到 mock 模式');
+  }
+
+  account.value = MOCK_DEMO_ACCOUNT.username;
+  password.value = MOCK_DEMO_ACCOUNT.password;
+  console.log('[LoginPage] mock 一键登录:', MOCK_DEMO_ACCOUNT.username);
+  await handleLogin();
 }
 
 /**
@@ -179,7 +229,7 @@ function handleGoRegister() {
   align-items: center;
   margin-bottom: 72rpx;  /* 标题 ↔ 邮箱输入框：36px (72rpx) */
 
-  .logo-wrapper + .app-title {
+  .logo-slot + .app-title {
     margin-top: 40rpx;  /* Logo ↔ AI-ETF：20px */
   }
 
@@ -188,15 +238,10 @@ function handleGoRegister() {
   }
 }
 
-.logo-wrapper {
+/* logo 由 BrandLogo 自渲染（白底圆角卡片），这里只管定位 */
+.logo-slot {
   @include flex-center;
-  width: 120rpx;
-  height: 120rpx;
-  background: linear-gradient(135deg, $color-brand-primary, $color-brand-hover);
-  border-radius: 28rpx;
-  box-shadow: 0 8rpx 24rpx rgba($color-brand-primary, 0.3);
 }
-
 .app-title {
   font-size: $font-size-3xl;
   font-weight: $font-weight-bold;
@@ -228,6 +273,39 @@ function handleGoRegister() {
   .error-box + .submit-btn {
     margin-top: 48rpx;
   }
+}
+
+/* ==================== Mock 提示条 ==================== */
+.mock-tip {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: $spacing-base;
+  padding: $spacing-sm 20rpx;
+  background-color: rgba($color-brand-primary, 0.08);
+  border: 2rpx solid rgba($color-brand-primary, 0.22);
+  border-radius: $radius-base;
+}
+
+.mock-tip__main {
+  display: flex;
+  align-items: center;
+
+  .svg-icon + .mock-tip__text {
+    margin-left: $spacing-sm;
+  }
+}
+
+.mock-tip__text {
+  font-size: $font-size-sm;
+  color: $color-brand-primary;
+}
+
+.mock-tip__action {
+  flex-shrink: 0;
+  font-size: $font-size-sm;
+  font-weight: $font-weight-semibold;
+  color: $color-brand-hover;
 }
 
 .input-group {

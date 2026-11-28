@@ -1,0 +1,82 @@
+diff --git a/node_modules/highlight.js/es/languages/haskell.js b/node_modules/highlight.js/es/languages/haskell.js
+index 490a97a..ed8de81 100644
+--- a/node_modules/highlight.js/es/languages/haskell.js
++++ b/node_modules/highlight.js/es/languages/haskell.js
+@@ -19,7 +19,7 @@ function haskell(hljs) {
+   const binaryDigits = '([01]_*)+';
+   const octalDigits = '([0-7]_*)+';
+   const ascSymbol = '[!#$%&*+.\\/<=>?@\\\\^~-]';
+-  const uniSymbol = '(\\p{S}|\\p{P})'; // Symbol or Punctuation
++  const uniSymbol = ascSymbol; // Symbol or Punctuation (ASCII-only for mini-program compat)
+   const special = '[(),;\\[\\]`|{}]';
+   const symbol = `(${ascSymbol}|(?!(${special}|[_:"']))${uniSymbol})`;
+ 
+diff --git a/node_modules/highlight.js/es/languages/python.js b/node_modules/highlight.js/es/languages/python.js
+index 4956b71..4ac65df 100644
+--- a/node_modules/highlight.js/es/languages/python.js
++++ b/node_modules/highlight.js/es/languages/python.js
+@@ -7,7 +7,7 @@ Category: common
+ 
+ function python(hljs) {
+   const regex = hljs.regex;
+-  const IDENT_RE = /[\p{XID_Start}_]\p{XID_Continue}*/u;
++  const IDENT_RE = /[A-Za-z_][A-Za-z0-9_]*/u;
+   const RESERVED_WORDS = [
+     'and',
+     'as',
+diff --git a/node_modules/highlight.js/es/languages/xml.js b/node_modules/highlight.js/es/languages/xml.js
+index 6df7c19..5afb455 100644
+--- a/node_modules/highlight.js/es/languages/xml.js
++++ b/node_modules/highlight.js/es/languages/xml.js
+@@ -15,8 +15,8 @@ function xml(hljs) {
+   // const XML_IDENT_RE = /[A-Z_a-z:\u00C0-\u00D6\u00D8-\u00F6\u00F8-\u02FF\u0370-\u037D\u037F-\u1FFF\u200C-\u200D\u2070-\u218F\u2C00-\u2FEF\u3001-\uD7FF\uF900-\uFDCF\uFDF0-\uFFFD\-.0-9\u00B7\u0300-\u036F\u203F-\u2040]+/;
+   // const TAG_NAME_RE = regex.concat(/[A-Z_a-z\u00C0-\u00D6\u00D8-\u00F6\u00F8-\u02FF\u0370-\u037D\u037F-\u1FFF\u200C-\u200D\u2070-\u218F\u2C00-\u2FEF\u3001-\uD7FF\uF900-\uFDCF\uFDF0-\uFFFD]/, regex.optional(/[A-Z_a-z\u00C0-\u00D6\u00D8-\u00F6\u00F8-\u02FF\u0370-\u037D\u037F-\u1FFF\u200C-\u200D\u2070-\u218F\u2C00-\u2FEF\u3001-\uD7FF\uF900-\uFDCF\uFDF0-\uFFFD\-.0-9\u00B7\u0300-\u036F\u203F-\u2040]*:/), /[A-Z_a-z\u00C0-\u00D6\u00D8-\u00F6\u00F8-\u02FF\u0370-\u037D\u037F-\u1FFF\u200C-\u200D\u2070-\u218F\u2C00-\u2FEF\u3001-\uD7FF\uF900-\uFDCF\uFDF0-\uFFFD\-.0-9\u00B7\u0300-\u036F\u203F-\u2040]*/);
+   // however, to cater for performance and more Unicode support rely simply on the Unicode letter class
+-  const TAG_NAME_RE = regex.concat(/[\p{L}_]/u, regex.optional(/[\p{L}0-9_.-]*:/u), /[\p{L}0-9_.-]*/u);
+-  const XML_IDENT_RE = /[\p{L}0-9._:-]+/u;
++  const TAG_NAME_RE = regex.concat(/[A-Za-z_]/u, regex.optional(/[A-Za-z0-9_.-]*:/u), /[A-Za-z0-9_.-]*/u);
++  const XML_IDENT_RE = /[A-Za-z0-9._:-]+/u;
+   const XML_ENTITIES = {
+     className: 'symbol',
+     begin: /&[a-z]+;|&#[0-9]+;|&#x[a-f0-9]+;/
+diff --git a/node_modules/highlight.js/lib/languages/haskell.js b/node_modules/highlight.js/lib/languages/haskell.js
+index 3c1d192..5edcfd3 100644
+--- a/node_modules/highlight.js/lib/languages/haskell.js
++++ b/node_modules/highlight.js/lib/languages/haskell.js
+@@ -19,7 +19,7 @@ function haskell(hljs) {
+   const binaryDigits = '([01]_*)+';
+   const octalDigits = '([0-7]_*)+';
+   const ascSymbol = '[!#$%&*+.\\/<=>?@\\\\^~-]';
+-  const uniSymbol = '(\\p{S}|\\p{P})'; // Symbol or Punctuation
++  const uniSymbol = ascSymbol; // Symbol or Punctuation (ASCII-only for mini-program compat)
+   const special = '[(),;\\[\\]`|{}]';
+   const symbol = `(${ascSymbol}|(?!(${special}|[_:"']))${uniSymbol})`;
+ 
+diff --git a/node_modules/highlight.js/lib/languages/python.js b/node_modules/highlight.js/lib/languages/python.js
+index 211536c..b0e12af 100644
+--- a/node_modules/highlight.js/lib/languages/python.js
++++ b/node_modules/highlight.js/lib/languages/python.js
+@@ -7,7 +7,7 @@ Category: common
+ 
+ function python(hljs) {
+   const regex = hljs.regex;
+-  const IDENT_RE = /[\p{XID_Start}_]\p{XID_Continue}*/u;
++  const IDENT_RE = /[A-Za-z_][A-Za-z0-9_]*/u;
+   const RESERVED_WORDS = [
+     'and',
+     'as',
+diff --git a/node_modules/highlight.js/lib/languages/xml.js b/node_modules/highlight.js/lib/languages/xml.js
+index b0914ad..ac5e518 100644
+--- a/node_modules/highlight.js/lib/languages/xml.js
++++ b/node_modules/highlight.js/lib/languages/xml.js
+@@ -15,8 +15,8 @@ function xml(hljs) {
+   // const XML_IDENT_RE = /[A-Z_a-z:\u00C0-\u00D6\u00D8-\u00F6\u00F8-\u02FF\u0370-\u037D\u037F-\u1FFF\u200C-\u200D\u2070-\u218F\u2C00-\u2FEF\u3001-\uD7FF\uF900-\uFDCF\uFDF0-\uFFFD\-.0-9\u00B7\u0300-\u036F\u203F-\u2040]+/;
+   // const TAG_NAME_RE = regex.concat(/[A-Z_a-z\u00C0-\u00D6\u00D8-\u00F6\u00F8-\u02FF\u0370-\u037D\u037F-\u1FFF\u200C-\u200D\u2070-\u218F\u2C00-\u2FEF\u3001-\uD7FF\uF900-\uFDCF\uFDF0-\uFFFD]/, regex.optional(/[A-Z_a-z\u00C0-\u00D6\u00D8-\u00F6\u00F8-\u02FF\u0370-\u037D\u037F-\u1FFF\u200C-\u200D\u2070-\u218F\u2C00-\u2FEF\u3001-\uD7FF\uF900-\uFDCF\uFDF0-\uFFFD\-.0-9\u00B7\u0300-\u036F\u203F-\u2040]*:/), /[A-Z_a-z\u00C0-\u00D6\u00D8-\u00F6\u00F8-\u02FF\u0370-\u037D\u037F-\u1FFF\u200C-\u200D\u2070-\u218F\u2C00-\u2FEF\u3001-\uD7FF\uF900-\uFDCF\uFDF0-\uFFFD\-.0-9\u00B7\u0300-\u036F\u203F-\u2040]*/);
+   // however, to cater for performance and more Unicode support rely simply on the Unicode letter class
+-  const TAG_NAME_RE = regex.concat(/[\p{L}_]/u, regex.optional(/[\p{L}0-9_.-]*:/u), /[\p{L}0-9_.-]*/u);
+-  const XML_IDENT_RE = /[\p{L}0-9._:-]+/u;
++  const TAG_NAME_RE = regex.concat(/[A-Za-z_]/u, regex.optional(/[A-Za-z0-9_.-]*:/u), /[A-Za-z0-9_.-]*/u);
++  const XML_IDENT_RE = /[A-Za-z0-9._:-]+/u;
+   const XML_ENTITIES = {
+     className: 'symbol',
+     begin: /&[a-z]+;|&#[0-9]+;|&#x[a-f0-9]+;/

@@ -7,7 +7,8 @@
  */
 
 <template>
-  <view class="top-bar" :style="{ paddingTop: statusBarHeight + 'px' }">
+  <!-- 状态栏高度 + 10px 额外留白，避免按钮紧贴屏幕顶部 -->
+  <view class="top-bar" :style="{ paddingTop: statusBarHeight + 10 + 'px' }">
     <!-- 左侧：菜单按钮 + 品牌区域 -->
     <view class="left-area">
       <!-- 菜单按钮 — 毛玻璃卡牌风格 -->
@@ -21,10 +22,8 @@
 
       <!-- 品牌区：Logo + 文字 -->
       <view class="brand-area">
-        <!-- AI 图标点缀 -->
-        <view class="brand-icon-wrap">
-          <SvgIcon name="bot" size="36rpx" color="white" />
-        </view>
+        <!-- 品牌标识：白底圆角卡片 + logo（与右侧 80rpx 操作按钮同量级） -->
+        <BrandLogo :size="72" />
         <view class="brand-text-area">
           <view class="brand-title-row">
             <text class="brand-title">小E</text>
@@ -60,6 +59,7 @@
 
 <script setup lang="ts">
 import SvgIcon from '@/components/common/SvgIcon.vue';
+import BrandLogo from '@/components/common/BrandLogo.vue';
 import { useSystemInfo } from '@/composables/useSystemInfo';
 
 /** 状态栏高度，用于自定义导航栏的顶部 padding */
@@ -178,20 +178,7 @@ function handleCastClick() { emit('cast'); }
   display: flex;
   flex-direction: row;
   align-items: center;
-  .brand-icon-wrap + .brand-text-area { margin-left: $spacing-sm; }
-}
-
-/* AI 图标外圈 — 琥珀渐变圆 */
-.brand-icon-wrap {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 64rpx;
-  height: 64rpx;
-  background: linear-gradient(135deg, $color-brand-primary, $color-brand-hover);
-  border-radius: 18rpx;
-  box-shadow: 0 4rpx 12rpx rgba($color-brand-primary, 0.25);
-  /* 注意：发光光晕（::after 伪元素）已移除，小程序不支持 */
+  .brand-text-area { margin-left: $spacing-sm; }
 }
 
 .brand-text-area {

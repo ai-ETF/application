@@ -107,15 +107,52 @@ $font-weight-bold: 700;
 
 /**
  * 间距层级
- * @description 统一的间距规范，使用 rpx 单位
+ * @description 统一刻度，严格对应 assert/DESIGN_SYSTEM.md 的 8px 栅格
+ *
+ * 规范原文：2 / 4 / 8 / 16 / 24 / 32 / 48
+ * 实现说明：rpx 为 750 设计稿单位，1px = 2rpx；$spacing-md(12px) 与
+ *          $spacing-lg(20px) 不在 8px 栅格上，仅允许用于组件内部的视觉微调，
+ *          不得用于区块、列表项之间的结构性间距（结构间距一律使用语义令牌 $gap-*）。
  */
-$spacing-xs: 8rpx;         // 4px
-$spacing-sm: 16rpx;        // 8px
-$spacing-md: 24rpx;        // 12px
-$spacing-base: 32rpx;      // 16px
-$spacing-lg: 40rpx;        // 20px
-$spacing-xl: 48rpx;        // 24px
-$spacing-2xl: 64rpx;       // 32px
+$spacing-2xs: 4rpx;        // 2px  - 微调（图标内部、边框视觉补偿）
+$spacing-xs: 8rpx;         // 4px  - 极小间距
+$spacing-sm: 16rpx;        // 8px  - 关联元素
+$spacing-md: 24rpx;        // 12px - 组件内部微调（非栅格值，见上方说明）
+$spacing-base: 32rpx;      // 16px - 基础内边距、段落间距
+$spacing-lg: 40rpx;        // 20px - 组件内部微调（非栅格值，见上方说明）
+$spacing-xl: 48rpx;        // 24px - 模块内边距、卡片间距
+$spacing-2xl: 64rpx;       // 32px - 页面区块间距
+$spacing-3xl: 96rpx;       // 48px - 大型页面分栏
+
+/**
+ * 语义间距层 —— 页面与组件应优先使用这一层
+ * @description
+ * 刻度层（$spacing-*）只回答"多大"，语义层回答"用在哪"。
+ * 直接写 $spacing-md 会让同一个 12px 在不同语境下产生歧义，
+ * 语义令牌把"列表项间距""区块间距"这类决策固化下来，保证跨页面节奏一致。
+ * 层级关系必须满足：$gap-section > $gap-list > $gap-inline，
+ * 否则分组会失效（标题贴住内容、区块糊成一团）。
+ */
+$gap-tight: 8rpx;          // 4px  标签↔副文案、图标内部空隙
+$gap-inline: 16rpx;        // 8px  图标↔文字、并列小元素（规范：关联元素间距）
+$gap-list: 24rpx;          // 12px 列表项间距（规范区间 8–24，项目取 12 保持现有密度）
+$gap-block: 32rpx;         // 16px 块内元素、段落间距
+$gap-title: 32rpx;         // 16px 区块标题↔首个条目（不得小于 $gap-list）
+$gap-section: 64rpx;       // 32px 区块与区块之间（规范：页面区块间距）
+
+/**
+ * 列表行 —— 分隔式列表的节奏
+ */
+$row-padding-y: 32rpx;     // 16px 行上下留白
+$row-padding-x: 32rpx;     // 16px 行左右留白
+$row-min-height: 104rpx;   // 52px 单行列表最小高度（保证两行文本仍有呼吸）
+
+/**
+ * 触控目标尺寸
+ * @description 视觉尺寸可以更小，但热区不应低于此值
+ */
+$hit-height: 88rpx;        // 44px 主交互（按钮、整行点击）
+$hit-height-sm: 64rpx;     // 32px 次级交互（行内小按钮，需透明扩展热区）
 
 // ==================== 圆角系统 ====================
 
@@ -137,7 +174,7 @@ $radius-circle: 50%;       // 圆形
  */
 $page-width: 750rpx;       // 页面宽度（基于 375pt 设计稿）
 $status-bar-height: 88rpx; // 状态栏高度（40pt）
-$nav-bar-height: 100rpx;   // 底部导航栏高度
+$tab-bar-height: 140rpx;   // 底部 TabBar 高度（含上下呼吸空间，避免文字下边缘被裁）
 
 /**
  * 卡片尺寸

@@ -1,0 +1,179 @@
+/**
+ * ============================================
+ * 原子工具类（Utilities）
+ * ============================================
+ * 定位：在模板上直接调用、不值得为它单独写一段 SCSS 的"微调"。
+ *
+ * 设计原则（刻意保持小体积）：
+ * 1. 只收「布局 / 文本 / 数值 / 交互」四类，不收颜色、字号、圆角
+ *    —— 那三类必须走令牌，否则设计系统会被原子类掏空
+ * 2. 不做完整间距刻度（不要 u-mt-4/8/12/16…），只提供语义化的 stack，
+ *    避免出现"随手加个 margin"绕过节奏规范的情况
+ * 3. 前缀 `u-`，与 `app-` 语义组件、业务类名隔离
+ *
+ * 用法：<view class="u-row u-between u-stack-block"> ... </view>
+ */
+
+@use "variables" as *;
+
+/* ============================================
+ * 布局
+ * ============================================ */
+
+.u-row {
+  display: flex;
+  flex-direction: row;
+}
+
+.u-col {
+  display: flex;
+  flex-direction: column;
+}
+
+.u-center {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.u-between {
+  justify-content: space-between;
+}
+
+.u-items-center {
+  align-items: center;
+}
+
+.u-items-start {
+  align-items: flex-start;
+}
+
+.u-items-end {
+  align-items: flex-end;
+}
+
+.u-items-baseline {
+  align-items: baseline;
+}
+
+.u-justify-end {
+  justify-content: flex-end;
+}
+
+.u-wrap {
+  flex-wrap: wrap;
+}
+
+/* ============================================
+ * 尺寸
+ * ============================================ */
+
+/** 占据剩余空间 */
+.u-flex-1 {
+  flex: 1;
+  min-width: 0;
+}
+
+/** 不被压缩（图标、按钮等） */
+.u-shrink-0 {
+  flex-shrink: 0;
+}
+
+/** 允许子元素收缩并省略：flex 布局下防溢出的必备条件 */
+.u-min-w-0 {
+  min-width: 0;
+}
+
+.u-w-full {
+  width: 100%;
+}
+
+/* ============================================
+ * 文本
+ * ============================================ */
+
+.u-ellipsis {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.u-ellipsis-2 {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/** 等宽数字：金额 / 价格 / 涨跌幅对齐用 */
+.u-num {
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: 'tnum';
+  letter-spacing: 0;
+}
+
+/** 数字强调：用于价格、总资产等主数值 */
+.u-num-strong {
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: 'tnum';
+  letter-spacing: 0;
+  font-weight: $font-weight-semibold;
+}
+
+/* ============================================
+ * 垂直节奏
+ * ============================================
+ * 语义化间距，值与 $gap-* 令牌一一对应。
+ * 用于「两块内容之间的关系」这一类一次性的位置微调；
+ * 列表项间距请用 .app-list 或 @include stack()，不要用这里。
+ */
+
+.u-stack-tight {
+  margin-top: $gap-tight;
+}
+
+.u-stack-inline {
+  margin-top: $gap-inline;
+}
+
+.u-stack-block {
+  margin-top: $gap-block;
+}
+
+.u-stack-section {
+  margin-top: $gap-section;
+}
+
+/* ============================================
+ * 交互
+ * ============================================ */
+
+/** 统一按压态 */
+.u-tap {
+  transition: opacity $transition-fast $ease-in-out;
+
+  &:active {
+    opacity: 0.9;
+  }
+}
+
+/** 不可点击的禁用态 */
+.u-disabled {
+  opacity: 0.5;
+  pointer-events: none;
+}
+
+/* ============================================
+ * 平台适配
+ * ============================================ */
+
+/** 底部安全区占位（iPhone 全面屏） */
+.u-safe-bottom {
+  padding-bottom: env(safe-area-inset-bottom);
+}
+
+/** 列表底部留白：避免最后一项贴住 TabBar 或屏幕边缘 */
+.u-scroll-end {
+  height: $spacing-xl;
+}

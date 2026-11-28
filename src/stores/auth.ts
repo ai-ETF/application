@@ -2,18 +2,18 @@
  * ============================================
  * 认证状态管理 Store
  * ============================================
- * 管理当前用户与一小时登录会话。
+ * 只做「把 session 层的结果暴露给视图」这一件事：
+ *   · token 的存取、续期、失效判断全部在 @/utils/session
+ *   · 本 store 不直接碰 storage
+ *
+ * 关键语义变更（旧版）：isAuthenticated 不再要求 access_token 未过期。
+ * access 过期但 refresh_token 仍有效时，用户依旧是登录态，请求层会自己续期。
  */
 
 import { defineStore } from 'pinia';
 import { ref, computed } from 'vue';
 import type { AuthSession, AuthUser } from '@/types/auth';
-import {
-  clearAuthSession,
-  getAuthSession,
-  isAuthSessionValid,
-  saveAuthSession,
-} from '@/utils/auth';
+import { clearSession, getSession, hasSession, saveSession } from '@/utils/session';
 
 export const useAuthStore = defineStore('auth', () => {
   // ==================== State ====================
@@ -30,32 +30,42 @@ export const useAuthStore = defineStore('auth', () => {
   // ==================== Getters ====================
 
   /** 是否已登录 */
-  const isAuthenticated = computed(() => Boolean(user.value && isAuthSessionValid(session.value)));
+  const isAuthenticated = computed(() => Boolean(user.value && hasSession()));
 
   // ==================== Actions ====================
 
   /**
-   * 从 Supabase 登录成功后设置用户状态
-   * @param supabaseUser - Supabase 返回的用户对象
+   * 登录 / 续期成功后写入会话
+   * @param input.user 续期时不必传，session 层会沿用上一次的用户信息
    */
-  function setSession(token: string, authUser: AuthUser, expiresIn?: number | null) {
-    console.log('[AuthStore] 设置用户会话:', authUser.id);
-    session.value = saveAuthSession(token, authUser, expiresIn);
-    user.value = authUser;
+  function setSession(input: {
+    accessToken: string;
+    refreshToken?: string | null;
+    expiresIn?: number | null;
+    user?: AuthUser;
+  }) {
+    const saved = saveSession(input);
+    session.value = saved;
+    user.value = saved.user;
     initialized.value = true;
+    console.log('[AuthStore] 会话已更新:', saved.user.id);
   }
 
-  /** 从小程序本地存储恢复仍在有效期内的会话。 */
+  /**
+   * 从本地存储恢复会话。
+   * @returns 是否存在可用的会话（不判断 access_token 是否过期）
+   */
   function restoreSession(): boolean {
-    const stored = getAuthSession();
-    if (!isAuthSessionValid(stored)) {
+    initialized.value = true;
+    const stored = getSession();
+
+    if (!stored || !hasSession()) {
       clearAuth();
-      initialized.value = true;
       return false;
     }
+
     session.value = stored;
     user.value = stored.user;
-    initialized.value = true;
     console.log('[AuthStore] 已恢复用户会话:', stored.user.id);
     return true;
   }
@@ -67,7 +77,7 @@ export const useAuthStore = defineStore('auth', () => {
     console.log('[AuthStore] clearAuth 被调用');
     user.value = null;
     session.value = null;
-    clearAuthSession();
+    clearSession();
   }
 
   return {
